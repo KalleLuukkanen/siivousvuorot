@@ -89,7 +89,7 @@ cd ..
 docker compose up --build
 ```
 
-Kaikki `/api/*`-reitit vaativat kirjautumisen, paitsi `/api/auth/*`. Kirjautuneen käyttäjän id löytyy reitin käsittelijästä muuttujasta `(req as any).userId`.
+Kaikki `/api/*`-reitit vaativat kirjautumisen, paitsi `/api/auth/*`. Kirjautunut käyttäjä löytyy reitin käsittelijästä muuttujasta `req.user` (`id` ja `role`). Serverin koodi on jaettu kerroksiin: `app.ts` (reitit) → `controllers/` (pyynnön tarkistus ja oikeudet) → `repositories/` (SQL).
 
 ### Tietokantamuutokset
 
