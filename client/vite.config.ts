@@ -9,5 +9,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     globals: true,
+    // One worker: on this machine (WSL) parallel jsdom workers slow each other down
+    // until tests hit their timeouts; a single worker is both reliable and faster
+    maxWorkers: 1,
   },
 });
