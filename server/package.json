@@ -3,7 +3,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch server.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "express": "^4.19.2",

@@ -1,10 +1,10 @@
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { PostgresJSDialect } from "kysely-postgres-js";
-import postgres from "postgres";
+import { sql } from "./db.js";
 
 const dialect = new PostgresJSDialect({
-    postgres: postgres(),
+    postgres: sql,
 });
 
 export const auth = betterAuth({

@@ -39,6 +39,27 @@ Sovellus aukeaa osoitteessa:
 
 Käynnistyksessä Flyway ajaa tietokantamigraatiot automaattisesti. Server käynnistyy vasta kun ne on ajettu.
 
+5. Lisää demodata (toisessa terminaalissa, kun kontit ovat käynnissä):
+   ```bash
+   docker compose exec server npm run seed
+   ```
+   Skriptin voi ajaa useasti; jo olemassa oleva data ohitetaan.
+
+## Demotunnukset
+
+Kaikki henkilöt ovat kuvitteellisia. Salasana kaikille: `demo1234`
+
+| Rooli | Sähköposti |
+|---|---|
+| Työnjohtaja | maija.makinen@siivousyritys.example |
+| Siivooja | sami.siivonen@siivousyritys.example |
+| Siivooja | aino.laine@siivousyritys.example |
+| Siivooja | jussi.koskinen@siivousyritys.example |
+| Siivooja | liisa.niemi@siivousyritys.example |
+| Siivooja | pekka.heikkinen@siivousyritys.example |
+
+Julkinen rekisteröityminen on estetty; käyttäjät luodaan palvelimella (seed-skripti).
+
 ## Rakenne
 
 ```
