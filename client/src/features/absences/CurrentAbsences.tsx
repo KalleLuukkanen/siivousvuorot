@@ -1,14 +1,7 @@
 import { useState } from "react";
 import { CalendarX } from "lucide-react";
 import { endAbsence, type Absence } from "../../api/absences";
-import { formatDateKey } from "../../utils/dates";
-import { ABSENCE_REASON_LABELS } from "./absenceLabels";
-
-function formatPeriod({ startDate, endDate }: Absence) {
-  if (!endDate) return `${formatDateKey(startDate)} alkaen, toistaiseksi`;
-  if (endDate === startDate) return formatDateKey(startDate);
-  return `${formatDateKey(startDate)}–${formatDateKey(endDate)}`;
-}
+import { ABSENCE_REASON_LABELS, formatAbsencePeriod } from "./absenceLabels";
 
 // The cleaner's reported absences, each with "Palasin töihin" (started) or "Peru poissaolo" (upcoming)
 export default function CurrentAbsences({ absences, onChanged }: { absences: Absence[]; onChanged: () => void }) {
@@ -46,7 +39,7 @@ function AbsenceItem({ absence, onChanged }: { absence: Absence; onChanged: () =
         <CalendarX size={18} aria-hidden="true" className="text-amber-300" />
         {ABSENCE_REASON_LABELS[absence.reason]}
       </p>
-      <p className="mt-1 text-sm text-muted">{formatPeriod(absence)}</p>
+      <p className="mt-1 text-sm text-muted">{formatAbsencePeriod(absence)}</p>
 
       <button
         onClick={handleEnd}

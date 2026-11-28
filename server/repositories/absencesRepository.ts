@@ -18,20 +18,26 @@ export type Absence = {
     hasStarted: boolean;
 };
 
-// The user's current and upcoming absences, i.e. ones that haven't ended yet
+// Fixed SQL shared with other queries (e.g. the employee list). They expect the table alias "a".
+// ::text keeps dates as "YYYY-MM-DD" instead of turning them into JS Dates (which have a time and time zone)
+export const absenceStartDate = sql`(a.starts_at AT TIME ZONE ${TIME_ZONE})::date::text`;
+export const absenceEndDate = sql`((a.ends_at AT TIME ZONE ${TIME_ZONE})::date - 1)::text`;
+// Current or upcoming = hasn't ended yet
+export const absenceIsCurrent = sql`(a.ends_at IS NULL OR a.ends_at > now())`;
+
+// The user's current and upcoming absences
 export async function findCurrentAbsences(userId: string) {
-    // ::text keeps dates as "YYYY-MM-DD" instead of turning them into JS Dates (which have a time and time zone)
     return sql<Absence[]>`
         SELECT
-            id,
-            (starts_at AT TIME ZONE ${TIME_ZONE})::date::text AS "startDate",
-            ((ends_at AT TIME ZONE ${TIME_ZONE})::date - 1)::text AS "endDate",
-            reason,
-            starts_at <= now() AS "hasStarted"
-        FROM absence
-        WHERE user_id = ${userId}
-          AND (ends_at IS NULL OR ends_at > now())
-        ORDER BY starts_at`;
+            a.id,
+            ${absenceStartDate} AS "startDate",
+            ${absenceEndDate} AS "endDate",
+            a.reason,
+            a.starts_at <= now() AS "hasStarted"
+        FROM absence a
+        WHERE a.user_id = ${userId}
+          AND ${absenceIsCurrent}
+        ORDER BY a.starts_at`;
 }
 
 type NewAbsence = {

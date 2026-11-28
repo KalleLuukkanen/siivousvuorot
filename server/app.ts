@@ -8,6 +8,7 @@ import * as sitesController from "./controllers/sitesController.js";
 import * as shiftsController from "./controllers/shiftsController.js";
 import * as absencesController from "./controllers/absencesController.js";
 import * as demoController from "./controllers/demoController.js";
+import * as employeesController from "./controllers/employeesController.js";
 
 const app = express();
 
@@ -33,6 +34,8 @@ app.get("/api/me", (req, res) => {
 
 app.get("/api/sites", requireRole("manager"), sitesController.listSites);
 app.put("/api/sites/:id", requireRole("manager"), sitesController.updateSite);
+
+app.get("/api/employees", requireRole("manager"), employeesController.listEmployees);
 
 // Both roles: the controller limits cleaners to their own shifts
 app.get("/api/shifts", shiftsController.listShifts);
