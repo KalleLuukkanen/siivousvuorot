@@ -32,6 +32,7 @@ app.get("/api/me", (req, res) => {
 });
 
 app.get("/api/sites", requireRole("manager"), sitesController.listSites);
+app.put("/api/sites/:id", requireRole("manager"), sitesController.updateSite);
 
 // Both roles: the controller limits cleaners to their own shifts
 app.get("/api/shifts", shiftsController.listShifts);

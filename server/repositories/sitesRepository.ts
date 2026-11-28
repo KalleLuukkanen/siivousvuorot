@@ -14,3 +14,15 @@ export async function findAllSites() {
         FROM site
         ORDER BY name`;
 }
+
+export type SiteFields = Omit<Site, "id">;
+
+// Replaces the editable fields. Returns undefined if there is no such site.
+export async function updateSite(id: number, { name, address, instructions }: SiteFields) {
+    const [site] = await sql<Site[]>`
+        UPDATE site
+        SET name = ${name}, address = ${address}, instructions = ${instructions}
+        WHERE id = ${id}
+        RETURNING id, name, address, instructions`;
+    return site;
+}
