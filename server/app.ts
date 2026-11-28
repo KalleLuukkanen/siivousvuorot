@@ -6,6 +6,7 @@ import { auth } from "./auth.js";
 import { attachUser, requireAuth, requireRole } from "./middleware/auth.js";
 import * as sitesController from "./controllers/sitesController.js";
 import * as shiftsController from "./controllers/shiftsController.js";
+import * as absencesController from "./controllers/absencesController.js";
 
 const app = express();
 
@@ -34,6 +35,11 @@ app.get("/api/sites", requireRole("manager"), sitesController.listSites);
 // Both roles: the controller limits cleaners to their own shifts
 app.get("/api/shifts", shiftsController.listShifts);
 app.post("/api/shifts/:id/complete", requireRole("cleaner"), shiftsController.completeShift);
+
+// A cleaner's own absences; the user always comes from the session, never from the request
+app.get("/api/absences/mine", requireRole("cleaner"), absencesController.listMyAbsences);
+app.post("/api/absences", requireRole("cleaner"), absencesController.createAbsence);
+app.post("/api/absences/:id/end", requireRole("cleaner"), absencesController.endAbsence);
 
 // Errors passed with next(err) end up here. Log the details, but don't leak them to the client.
 // Express recognises an error handler by its four parameters, so _next must stay.

@@ -3,12 +3,10 @@
 import { auth } from "../auth.js";
 import { sql } from "../db.js";
 import type { Role } from "../middleware/auth.js";
+import { TIME_ZONE } from "../config.js";
 
 // Shared password for every demo account, handed to reviewers with the demo link
 export const DEMO_PASSWORD = "demo1234";
-
-// All local times in the demo are Finnish time
-const TIME_ZONE = "Europe/Helsinki";
 
 // Fictional people. The .example domain is reserved (RFC 2606) and can never be a real address.
 const DEMO_USERS: { name: string; email: string; role: Role }[] = [

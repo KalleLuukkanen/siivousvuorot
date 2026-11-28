@@ -8,7 +8,7 @@ export type Shift = {
     completedAt: Date | null;
     site: { id: number; name: string; address: string; instructions: string | null };
     cleaner: { id: string; name: string } | null;
-    // Derived, not stored: no cleaner assigned, or the cleaner is absent during the shift
+    // Derived, not stored: not completed, and no cleaner assigned or the cleaner is absent during the shift
     needsCover: boolean;
 };
 
@@ -34,12 +34,16 @@ export async function findShifts({ from, to, cleanerId }: FindShiftsFilter) {
             CASE WHEN u.id IS NULL THEN NULL
                  ELSE json_build_object('id', u.id, 'name', u.name)
             END AS cleaner,
+            -- A completed shift never needs cover, even if an absence reported later overlaps it
             (
-                s.cleaner_id IS NULL
-                OR EXISTS (
-                    SELECT 1 FROM absence a
-                    WHERE a.user_id = s.cleaner_id
-                      AND tstzrange(a.starts_at, a.ends_at) && tstzrange(s.starts_at, s.ends_at)
+                s.completed_at IS NULL
+                AND (
+                    s.cleaner_id IS NULL
+                    OR EXISTS (
+                        SELECT 1 FROM absence a
+                        WHERE a.user_id = s.cleaner_id
+                          AND tstzrange(a.starts_at, a.ends_at) && tstzrange(s.starts_at, s.ends_at)
+                    )
                 )
             ) AS "needsCover"
         FROM shift s
