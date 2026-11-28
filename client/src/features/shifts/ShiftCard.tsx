@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, MapPin, TriangleAlert } from "lucide-react";
+import { CheckCircle2, CircleAlert, Clock, MapPin, TriangleAlert } from "lucide-react";
 import type { Shift } from "../../api/shifts";
 import { formatTimeRange } from "../../utils/dates";
 import CompleteShiftButton from "./CompleteShiftButton";
@@ -17,9 +17,12 @@ export default function ShiftCard({ shift, now, onComplete }: Props) {
   const endsAt = new Date(shift.endsAt);
   // Same rules as the server; the server still decides, this only hides a button that would fail
   const canComplete = onComplete && !shift.completedAt && !shift.needsCover && startsAt <= now;
+  const hasEnded = endsAt <= now;
+  // Ended, the cleaner was there (not absent), but nobody marked it done
+  const isOverdue = hasEnded && !shift.completedAt && !shift.needsCover;
 
   return (
-    <article className="rounded-lg border border-line bg-card p-4">
+    <article className={`rounded-lg border bg-card p-4 ${isOverdue ? "border-red-500/60" : "border-line"}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h4 className="font-semibold">{shift.site.name}</h4>
@@ -32,19 +35,22 @@ export default function ShiftCard({ shift, now, onComplete }: Props) {
             {shift.site.address}
           </p>
         </div>
-        <ShiftStatus shift={shift} />
+        <ShiftStatus shift={shift} hasEnded={hasEnded} />
       </div>
 
       {shift.site.instructions && (
         <p className="mt-3 border-t border-line pt-3 text-sm">{shift.site.instructions}</p>
       )}
 
+      {isOverdue && (
+        <p className="mt-3 text-sm text-red-300">Vuoro on päättynyt, mutta sitä ei ole merkitty tehdyksi.</p>
+      )}
       {canComplete && <CompleteShiftButton onComplete={() => onComplete(shift)} />}
     </article>
   );
 }
 
-function ShiftStatus({ shift }: { shift: Shift }) {
+function ShiftStatus({ shift, hasEnded }: { shift: Shift; hasEnded: boolean }) {
   if (shift.completedAt) {
     return (
       <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs text-emerald-300">
@@ -56,7 +62,15 @@ function ShiftStatus({ shift }: { shift: Shift }) {
   if (shift.needsCover) {
     return (
       <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs text-amber-300">
-        <TriangleAlert size={14} aria-hidden="true" /> Poissa – etsitään sijaista
+        <TriangleAlert size={14} aria-hidden="true" /> {hasEnded ? "Poissa" : "Poissa – etsitään sijaista"}
+      </span>
+    );
+  }
+  // Ended and not done (absence was handled above)
+  if (hasEnded) {
+    return (
+      <span className="flex items-center gap-1 rounded-full bg-red-500/15 px-2.5 py-1 text-xs text-red-300">
+        <CircleAlert size={14} aria-hidden="true" /> Merkitsemättä
       </span>
     );
   }

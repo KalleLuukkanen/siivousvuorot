@@ -2,6 +2,7 @@
 // calls the repository and sends the response.
 import type { Request, Response, NextFunction } from "express";
 import * as shiftsRepository from "../repositories/shiftsRepository.js";
+import { SHIFT_SCOPES, type ShiftScope } from "../repositories/shiftsRepository.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_DAYS = 7;
@@ -16,13 +17,19 @@ function parseDateParam(value: unknown): Date | undefined | null {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// GET /api/shifts?from=<ISO>&to=<ISO>
-// Manager gets every shift, cleaner only their own. Defaults: from = now, to = from + 7 days.
+const isScope = (value: unknown): value is ShiftScope => SHIFT_SCOPES.includes(value as ShiftScope);
+
+// GET /api/shifts?from=<ISO>&to=<ISO>&scope=upcoming|past
+// Manager gets every shift, cleaner only their own. Defaults: from = now, to = from + 7 days, no scope.
 export async function listShifts(req: Request, res: Response, next: NextFunction) {
     const fromParam = parseDateParam(req.query.from);
     const toParam = parseDateParam(req.query.to);
     if (fromParam === null || toParam === null) {
         return res.status(400).json({ message: "from and to must be ISO 8601 dates" });
+    }
+    const { scope } = req.query;
+    if (scope !== undefined && !isScope(scope)) {
+        return res.status(400).json({ message: `scope must be one of: ${SHIFT_SCOPES.join(", ")}` });
     }
 
     const from = fromParam ?? new Date();
@@ -40,7 +47,7 @@ export async function listShifts(req: Request, res: Response, next: NextFunction
     const cleanerId = user.role === "cleaner" ? user.id : undefined;
 
     try {
-        res.json(await shiftsRepository.findShifts({ from, to, cleanerId }));
+        res.json(await shiftsRepository.findShifts({ from, to, cleanerId, scope }));
     } catch (err) {
         next(err);
     }

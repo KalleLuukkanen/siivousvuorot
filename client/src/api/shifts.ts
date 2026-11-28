@@ -12,12 +12,14 @@ export type Shift = {
   needsCover: boolean;
 };
 
+// upcoming = not completed and not ended yet; past = completed or already ended
+export type ShiftScope = "upcoming" | "past";
+
 // Manager gets all shifts in the period, cleaner only their own (decided by the server)
-export function getShifts(period?: { from: Date; to: Date }) {
-  const query = period
-    ? "?" + new URLSearchParams({ from: period.from.toISOString(), to: period.to.toISOString() })
-    : "";
-  return apiFetch<Shift[]>(`/api/shifts${query}`);
+export function getShifts({ from, to, scope }: { from: Date; to: Date; scope?: ShiftScope }) {
+  const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+  if (scope) params.set("scope", scope);
+  return apiFetch<Shift[]>(`/api/shifts?${params}`);
 }
 
 // Cleaner marks their own, already started shift as done

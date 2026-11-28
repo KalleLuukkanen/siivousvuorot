@@ -12,15 +12,37 @@ export type Shift = {
     needsCover: boolean;
 };
 
+export const SHIFT_SCOPES = ["upcoming", "past"] as const;
+// upcoming = still the cleaner's to-do: not completed, including ended ones that were never marked done
+//            (except shifts during the cleaner's absence). Oldest first, so overdue ones come on top.
+// past     = completed, or ended while the cleaner was absent. Latest first.
+export type ShiftScope = (typeof SHIFT_SCOPES)[number];
+
+// "The shift's cleaner has an absence overlapping the shift". Fixed SQL, reused in several places below.
+const cleanerIsAbsent = sql`EXISTS (
+    SELECT 1 FROM absence a
+    WHERE a.user_id = s.cleaner_id
+      AND tstzrange(a.starts_at, a.ends_at) && tstzrange(s.starts_at, s.ends_at)
+)`;
+
 type FindShiftsFilter = {
     from: Date;
     to: Date;
     // When set, only this cleaner's shifts are returned
     cleanerId?: string;
+    // When not set, every shift in the period is returned
+    scope?: ShiftScope;
 };
 
-// Returns shifts that overlap the period [from, to), in start order.
-export async function findShifts({ from, to, cleanerId }: FindShiftsFilter) {
+// Returns shifts that overlap the period [from, to)
+export async function findShifts({ from, to, cleanerId, scope }: FindShiftsFilter) {
+    const scopeFilter =
+        scope === "upcoming" ? sql`AND s.completed_at IS NULL AND (s.ends_at > now() OR NOT ${cleanerIsAbsent})`
+        : scope === "past" ? sql`AND (s.completed_at IS NOT NULL OR (s.ends_at <= now() AND ${cleanerIsAbsent}))`
+        : sql``;
+    // Fragments are fixed SQL chosen here, never text from the request
+    const order = scope === "past" ? sql`s.starts_at DESC` : sql`s.starts_at`;
+
     return sql<Shift[]>`
         SELECT
             s.id,
@@ -37,14 +59,7 @@ export async function findShifts({ from, to, cleanerId }: FindShiftsFilter) {
             -- A completed shift never needs cover, even if an absence reported later overlaps it
             (
                 s.completed_at IS NULL
-                AND (
-                    s.cleaner_id IS NULL
-                    OR EXISTS (
-                        SELECT 1 FROM absence a
-                        WHERE a.user_id = s.cleaner_id
-                          AND tstzrange(a.starts_at, a.ends_at) && tstzrange(s.starts_at, s.ends_at)
-                    )
-                )
+                AND (s.cleaner_id IS NULL OR ${cleanerIsAbsent})
             ) AS "needsCover"
         FROM shift s
         JOIN site ON site.id = s.site_id
@@ -52,7 +67,8 @@ export async function findShifts({ from, to, cleanerId }: FindShiftsFilter) {
         WHERE s.starts_at < ${to}
           AND s.ends_at > ${from}
           ${cleanerId ? sql`AND s.cleaner_id = ${cleanerId}` : sql``}
-        ORDER BY s.starts_at, site.name`;
+          ${scopeFilter}
+        ORDER BY ${order}, site.name`;
 }
 
 // The fields needed to decide whether a shift may be changed
