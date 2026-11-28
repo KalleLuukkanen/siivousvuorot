@@ -30,3 +30,33 @@ export function getShifts({ from, to, scope }: { from: Date; to: Date; scope?: S
 // Cleaner marks their own, already started shift as done
 export const completeShift = (id: number) =>
   apiFetch<{ id: number; completedAt: string }>(`/api/shifts/${id}/complete`, { method: "POST" });
+
+// The closest shift before or after, to judge how a substitute's day fits together
+export type NeighborShift = {
+  siteName: string;
+  startsAt: string;
+  endsAt: string;
+  gapMinutes: number;
+  sameDay: boolean;
+};
+
+// same-day = works that day with enough time between, free-day = no other shifts that day,
+// tight = under an hour to/from another shift that day
+export type SubstituteFit = "same-day" | "free-day" | "tight";
+
+export type Substitute = {
+  id: string;
+  name: string;
+  previousShift: NeighborShift | null;
+  nextShift: NeighborShift | null;
+  fit: SubstituteFit;
+};
+
+// Free cleaners for a shift, best fit first (ranked by the server)
+export const getSubstitutes = (shiftId: number) => apiFetch<Substitute[]>(`/api/shifts/${shiftId}/substitutes`);
+
+export const assignSubstitute = (shiftId: number, cleanerId: string) =>
+  apiFetch<{ id: number; cleaner: { id: string; name: string } }>(`/api/shifts/${shiftId}/assign`, {
+    method: "POST",
+    body: JSON.stringify({ cleanerId }),
+  });

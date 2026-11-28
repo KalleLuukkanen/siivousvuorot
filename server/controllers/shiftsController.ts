@@ -3,6 +3,16 @@
 import type { Request, Response, NextFunction } from "express";
 import * as shiftsRepository from "../repositories/shiftsRepository.js";
 import { SHIFT_SCOPES, type ShiftScope } from "../repositories/shiftsRepository.js";
+import * as usersRepository from "../repositories/usersRepository.js";
+import { rankSubstitutes } from "../services/substitutes.js";
+
+// Postgres error code for a violated exclusion constraint (here: shift_no_double_booking)
+const EXCLUSION_VIOLATION = "23P01";
+
+function parseShiftId(value: string) {
+    const id = Number(value);
+    return Number.isInteger(id) && id > 0 ? id : null;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_DAYS = 7;
@@ -81,6 +91,64 @@ export async function completeShift(req: Request, res: Response, next: NextFunct
         }
         return res.status(409).json({ message: "Shift has not started yet" });
     } catch (err) {
+        next(err);
+    }
+}
+
+// GET /api/shifts/:id/substitutes  (manager only)
+// Free cleaners for the shift, best fit first (see services/substitutes.ts)
+export async function listSubstitutes(req: Request, res: Response, next: NextFunction) {
+    const id = parseShiftId(req.params.id);
+    if (id === null) {
+        return res.status(400).json({ message: "Invalid shift id" });
+    }
+
+    try {
+        // Checked separately: otherwise "no such shift" and "nobody is free" would both be an empty list
+        if (!(await shiftsRepository.findShiftById(id))) {
+            return res.status(404).json({ message: "Shift not found" });
+        }
+        const candidates = await shiftsRepository.findSubstituteCandidates(id);
+        res.json(rankSubstitutes(candidates));
+    } catch (err) {
+        next(err);
+    }
+}
+
+// POST /api/shifts/:id/assign  { cleanerId }  (manager only)
+export async function assignSubstitute(req: Request, res: Response, next: NextFunction) {
+    const id = parseShiftId(req.params.id);
+    if (id === null) {
+        return res.status(400).json({ message: "Invalid shift id" });
+    }
+    const { cleanerId } = req.body ?? {};
+    if (typeof cleanerId !== "string" || cleanerId === "") {
+        return res.status(400).json({ message: "cleanerId is required" });
+    }
+
+    try {
+        // Only cleaners can be put on shifts, never a manager
+        const cleaner = await usersRepository.findUserById(cleanerId);
+        if (!cleaner || cleaner.role !== "cleaner") {
+            return res.status(400).json({ message: "cleanerId must be a cleaner" });
+        }
+
+        const assigned = await shiftsRepository.assignCleaner(id, cleanerId);
+        if (assigned) {
+            return res.json({ id, cleaner: { id: cleaner.id, name: cleaner.name } });
+        }
+
+        if (!(await shiftsRepository.findShiftById(id))) {
+            return res.status(404).json({ message: "Shift not found" });
+        }
+        // The situation changed since the list was loaded: someone else covered it, it ended,
+        // or the substitute reported an absence
+        return res.status(409).json({ message: "Shift no longer needs cover or the cleaner is absent" });
+    } catch (err) {
+        // The substitute got another overlapping shift in the meantime
+        if ((err as { code?: string }).code === EXCLUSION_VIOLATION) {
+            return res.status(409).json({ message: "Cleaner already has an overlapping shift" });
+        }
         next(err);
     }
 }

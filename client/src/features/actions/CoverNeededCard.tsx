@@ -1,10 +1,20 @@
-import { CalendarX, Clock, MapPin, UserX } from "lucide-react";
+import { useState } from "react";
+import { CalendarX, Clock, MapPin, UserPlus, UserX } from "lucide-react";
 import type { Shift } from "../../api/shifts";
 import { formatTimeRange } from "../../utils/dates";
 import { ABSENCE_REASON_LABELS } from "../absences/absenceLabels";
+import SubstitutePicker from "./SubstitutePicker";
 
-// A shift that needs a (new) cleaner, as the manager sees it. Substitute picking is added here later.
-export default function CoverNeededCard({ shift }: { shift: Shift }) {
+type Props = {
+  shift: Shift;
+  onAssigned: (cleaner: { id: string; name: string }) => void;
+};
+
+// A shift that needs a (new) cleaner, as the manager sees it, with the substitute picker
+export default function CoverNeededCard({ shift, onAssigned }: Props) {
+  // The candidate list is loaded only when opened, not for every card on page load
+  const [isPicking, setIsPicking] = useState(false);
+
   return (
     <article className="rounded-lg border border-amber-500/40 bg-card p-4">
       <h4 className="font-semibold">{shift.site.name}</h4>
@@ -17,6 +27,16 @@ export default function CoverNeededCard({ shift }: { shift: Shift }) {
         {shift.site.address}
       </p>
       <CoverReason shift={shift} />
+
+      <button
+        onClick={() => setIsPicking((open) => !open)}
+        aria-expanded={isPicking}
+        className="mt-3 flex items-center gap-1.5 rounded border border-line px-3 py-1.5 text-sm hover:bg-page"
+      >
+        <UserPlus size={16} aria-hidden="true" />
+        {isPicking ? "Sulje" : "Valitse sijainen"}
+      </button>
+      {isPicking && <SubstitutePicker shift={shift} onAssigned={onAssigned} />}
     </article>
   );
 }

@@ -1,5 +1,6 @@
 // SQL for the shift table. No HTTP here: functions take plain values and return rows.
 import { sql } from "../db.js";
+import { TIME_ZONE } from "../config.js";
 
 export type Shift = {
     id: number;
@@ -101,5 +102,100 @@ export async function markShiftCompleted(id: number, cleanerId: string) {
           AND starts_at <= now()
           AND completed_at IS NULL
         RETURNING id, completed_at AS "completedAt"`;
+    return shift;
+}
+
+// The closest shift before or after the target shift, for judging how a substitute's day fits together
+export type NeighborShift = {
+    siteName: string;
+    startsAt: string;
+    endsAt: string;
+    gapMinutes: number; // time between this shift and the target shift
+    sameDay: boolean; // on the same Finnish calendar day as the target shift
+};
+
+export type SubstituteCandidate = {
+    id: string;
+    name: string;
+    previousShift: NeighborShift | null;
+    nextShift: NeighborShift | null;
+};
+
+// Cleaners who could take the shift: not the shift's own (absent) cleaner,
+// no overlapping shift and no overlapping absence. Includes each one's previous and next shift.
+export async function findSubstituteCandidates(shiftId: number) {
+    return sql<SubstituteCandidate[]>`
+        SELECT
+            u.id,
+            u.name,
+            CASE WHEN prev.starts_at IS NULL THEN NULL ELSE json_build_object(
+                'siteName', prev.site_name, 'startsAt', prev.starts_at, 'endsAt', prev.ends_at,
+                'gapMinutes', extract(epoch FROM t.starts_at - prev.ends_at)::int / 60,
+                'sameDay', (prev.ends_at AT TIME ZONE ${TIME_ZONE})::date = (t.starts_at AT TIME ZONE ${TIME_ZONE})::date
+            ) END AS "previousShift",
+            CASE WHEN next.starts_at IS NULL THEN NULL ELSE json_build_object(
+                'siteName', next.site_name, 'startsAt', next.starts_at, 'endsAt', next.ends_at,
+                'gapMinutes', extract(epoch FROM next.starts_at - t.ends_at)::int / 60,
+                'sameDay', (next.starts_at AT TIME ZONE ${TIME_ZONE})::date = (t.ends_at AT TIME ZONE ${TIME_ZONE})::date
+            ) END AS "nextShift"
+        FROM app_user u
+        -- t = the target shift; one row, so this just makes its columns available below
+        CROSS JOIN (SELECT starts_at, ends_at, cleaner_id FROM shift WHERE id = ${shiftId}) t
+        LEFT JOIN LATERAL (
+            SELECT p.starts_at, p.ends_at, site.name AS site_name
+            FROM shift p JOIN site ON site.id = p.site_id
+            WHERE p.cleaner_id = u.id AND p.ends_at <= t.starts_at
+            ORDER BY p.ends_at DESC
+            LIMIT 1
+        ) prev ON true
+        LEFT JOIN LATERAL (
+            SELECT n.starts_at, n.ends_at, site.name AS site_name
+            FROM shift n JOIN site ON site.id = n.site_id
+            WHERE n.cleaner_id = u.id AND n.starts_at >= t.ends_at
+            ORDER BY n.starts_at
+            LIMIT 1
+        ) next ON true
+        WHERE u.role = 'cleaner'
+          -- IS DISTINCT FROM also works when the shift has no cleaner (NULL)
+          AND u.id IS DISTINCT FROM t.cleaner_id
+          AND NOT EXISTS (
+              SELECT 1 FROM shift o
+              WHERE o.cleaner_id = u.id
+                AND tstzrange(o.starts_at, o.ends_at) && tstzrange(t.starts_at, t.ends_at)
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM absence a
+              WHERE a.user_id = u.id
+                AND tstzrange(a.starts_at, a.ends_at) && tstzrange(t.starts_at, t.ends_at)
+          )
+        ORDER BY u.name`;
+}
+
+// Sets a substitute, but only while the shift still needs cover and the substitute isn't absent.
+// A double booking is stopped by the shift_no_double_booking constraint (Postgres error 23P01).
+// Returns undefined if the conditions didn't hold.
+export async function assignCleaner(shiftId: number, cleanerId: string) {
+    const [shift] = await sql<{ id: number }[]>`
+        UPDATE shift s
+        SET cleaner_id = ${cleanerId}
+        WHERE s.id = ${shiftId}
+          AND s.completed_at IS NULL
+          AND s.ends_at > now()
+          -- Still needs cover: open, or the current cleaner is absent
+          AND (
+              s.cleaner_id IS NULL
+              OR EXISTS (
+                  SELECT 1 FROM absence a
+                  WHERE a.user_id = s.cleaner_id
+                    AND tstzrange(a.starts_at, a.ends_at) && tstzrange(s.starts_at, s.ends_at)
+              )
+          )
+          -- The substitute isn't absent either
+          AND NOT EXISTS (
+              SELECT 1 FROM absence a
+              WHERE a.user_id = ${cleanerId}
+                AND tstzrange(a.starts_at, a.ends_at) && tstzrange(s.starts_at, s.ends_at)
+          )
+        RETURNING s.id`;
     return shift;
 }

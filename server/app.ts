@@ -35,6 +35,8 @@ app.get("/api/sites", requireRole("manager"), sitesController.listSites);
 // Both roles: the controller limits cleaners to their own shifts
 app.get("/api/shifts", shiftsController.listShifts);
 app.post("/api/shifts/:id/complete", requireRole("cleaner"), shiftsController.completeShift);
+app.get("/api/shifts/:id/substitutes", requireRole("manager"), shiftsController.listSubstitutes);
+app.post("/api/shifts/:id/assign", requireRole("manager"), shiftsController.assignSubstitute);
 
 // A cleaner's own absences; the user always comes from the session, never from the request
 app.get("/api/absences/mine", requireRole("cleaner"), absencesController.listMyAbsences);

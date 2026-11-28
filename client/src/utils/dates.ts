@@ -51,3 +51,11 @@ export function todayKey() {
 export function formatDateKey(key: string) {
   return formatDay(new Date(`${key}T12:00:00Z`));
 }
+
+// 45 -> "45 min", 120 -> "2 h", 90 -> "1 h 30 min"
+export function formatDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
