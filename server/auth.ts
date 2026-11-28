@@ -18,5 +18,14 @@ export const auth = betterAuth({
     },
     user: {
         modelName: "app_user",
+        additionalFields: {
+            // "manager" or "cleaner", enforced by a CHECK constraint in V2 migration.
+            // input: false = clients can't set this on sign-up, so nobody can make themselves a manager.
+            role: {
+                type: "string",
+                input: false,
+                defaultValue: "cleaner",
+            },
+        },
     },
 });
