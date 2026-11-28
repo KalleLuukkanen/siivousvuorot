@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { PostgresJSDialect } from "kysely-postgres-js";
 import postgres from "postgres";
 
@@ -15,6 +16,18 @@ export const auth = betterAuth({
     },
     emailAndPassword: {
         enabled: true,
+        // Users are created by server code (seed script, managers), not by themselves,
+        // so creating a user must not log anyone in.
+        autoSignIn: false,
+    },
+    hooks: {
+        // Public sign-up is closed. ctx.request exists only for HTTP calls;
+        // server-side calls to auth.api.signUpEmail() have no request and are allowed.
+        before: createAuthMiddleware(async (ctx) => {
+            if (ctx.path.startsWith("/sign-up") && ctx.request) {
+                throw new APIError("FORBIDDEN", { message: "Sign-up is disabled" });
+            }
+        }),
     },
     user: {
         modelName: "app_user",
