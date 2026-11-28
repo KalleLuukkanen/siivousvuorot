@@ -20,9 +20,3 @@ export const auth = betterAuth({
         modelName: "app_user",
     },
 });
-
-const sql = postgres();
-export const getUserId = async (user_name: string) => {
-    const result = await sql`SELECT * FROM app_user WHERE name = ${user_name};`;
-    return result[0];
-};
