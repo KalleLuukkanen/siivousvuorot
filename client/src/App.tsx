@@ -3,7 +3,10 @@ import RequireAuth from "./features/auth/RequireAuth";
 import Layout from "./components/Layout";
 import LoginPage from "./pages/LoginPage";
 import HomePage from "./pages/HomePage";
+import ActionsPage from "./pages/ActionsPage";
 import ShiftPlanningPage from "./pages/ShiftPlanningPage";
+import EmployeesPage from "./pages/EmployeesPage";
+import SitesPage from "./pages/SitesPage";
 import MyShiftsPage from "./pages/MyShiftsPage";
 import PastShiftsPage from "./pages/PastShiftsPage";
 import AbsencePage from "./pages/AbsencePage";
@@ -19,7 +22,10 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
 
           <Route element={<RequireAuth role="manager" />}>
+            <Route path="/toimenpiteet" element={<ActionsPage />} />
             <Route path="/vuorosuunnittelu" element={<ShiftPlanningPage />} />
+            <Route path="/tyontekijat" element={<EmployeesPage />} />
+            <Route path="/kohteet" element={<SitesPage />} />
           </Route>
 
           <Route element={<RequireAuth role="cleaner" />}>

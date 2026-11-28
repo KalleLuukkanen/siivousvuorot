@@ -39,9 +39,9 @@ test("redirects signed-out user from a protected page to login", () => {
   expect(screen.getByRole("heading", { name: /kirjaudu sisään/i })).toBeInTheDocument();
 });
 
-test("sends manager from / to the manager page", () => {
+test("sends manager from / to the actions page", () => {
   renderAt("/", manager);
-  expect(screen.getByRole("heading", { name: /^vuorosuunnittelu$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^vaatii toimenpiteitä$/i })).toBeInTheDocument();
 });
 
 test("sends cleaner from / to the cleaner page", async () => {
@@ -51,16 +51,18 @@ test("sends cleaner from / to the cleaner page", async () => {
   expect(await screen.findByText(/ei tulevia vuoroja/i)).toBeInTheDocument();
 });
 
-test("cleaner cannot open the manager page", async () => {
-  renderAt("/vuorosuunnittelu", cleaner);
-  expect(screen.queryByRole("heading", { name: /^vuorosuunnittelu$/i })).not.toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: /^tulevat vuorot$/i })).toBeInTheDocument();
-  expect(await screen.findByText(/ei tulevia vuoroja/i)).toBeInTheDocument();
-});
+test.each(["/toimenpiteet", "/vuorosuunnittelu", "/tyontekijat", "/kohteet"])(
+  "cleaner cannot open the manager page %s",
+  async (path) => {
+    renderAt(path, cleaner);
+    expect(screen.getByRole("heading", { name: /^tulevat vuorot$/i })).toBeInTheDocument();
+    expect(await screen.findByText(/ei tulevia vuoroja/i)).toBeInTheDocument();
+  },
+);
 
 test("logged-in user visiting /login goes to their own page", () => {
   renderAt("/login", manager);
-  expect(screen.getByRole("heading", { name: /^vuorosuunnittelu$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^vaatii toimenpiteitä$/i })).toBeInTheDocument();
 });
 
 test("top bar shows company name and user name but not the role", () => {
@@ -96,7 +98,9 @@ describe("menu", () => {
     renderAt("/vuorosuunnittelu", manager);
     await openMenu();
 
-    expect(screen.getByRole("link", { name: /vuorosuunnittelu/i })).toBeInTheDocument();
+    for (const name of [/vaatii toimenpiteitä/i, /vuorosuunnittelu/i, /työntekijät/i, /kohteet/i]) {
+      expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    }
     expect(screen.queryByRole("link", { name: /ilmoita poissaolo/i })).not.toBeInTheDocument();
   });
 

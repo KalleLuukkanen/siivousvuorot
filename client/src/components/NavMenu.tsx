@@ -1,13 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { CalendarClock, CalendarX, ClipboardList, History, Menu, X, type LucideIcon } from "lucide-react";
+import {
+  Building2,
+  CalendarClock,
+  CalendarX,
+  ClipboardList,
+  History,
+  Menu,
+  TriangleAlert,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useAuth, type Role } from "../context/AuthContext";
 
 type MenuItem = { to: string; label: string; icon: LucideIcon };
 
 // What each role sees in the menu. RequireAuth in App.tsx still guards the routes themselves.
 const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
-  manager: [{ to: "/vuorosuunnittelu", label: "Vuorosuunnittelu", icon: ClipboardList }],
+  manager: [
+    { to: "/toimenpiteet", label: "Vaatii toimenpiteitä", icon: TriangleAlert },
+    { to: "/vuorosuunnittelu", label: "Vuorosuunnittelu", icon: ClipboardList },
+    { to: "/tyontekijat", label: "Työntekijät", icon: Users },
+    { to: "/kohteet", label: "Kohteet", icon: Building2 },
+  ],
   cleaner: [
     { to: "/vuorot", label: "Tulevat vuorot", icon: CalendarClock },
     { to: "/vuorot/menneet", label: "Menneet vuorot", icon: History },

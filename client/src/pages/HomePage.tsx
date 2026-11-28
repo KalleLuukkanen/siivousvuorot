@@ -2,7 +2,8 @@ import { Navigate } from "react-router-dom";
 import { useAuth, type Role } from "../context/AuthContext";
 
 const HOME_BY_ROLE: Record<Role, string> = {
-    manager: "/vuorosuunnittelu",
+    // What needs reacting to comes first
+    manager: "/toimenpiteet",
     cleaner: "/vuorot",
 };
 
