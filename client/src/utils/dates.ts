@@ -59,3 +59,27 @@ export function formatDuration(minutes: number) {
   if (hours === 0) return `${rest} min`;
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// A day key as a Date at noon UTC: safe for calendar arithmetic (no DST or time zone surprises)
+const keyToNoonUtc = (key: string) => new Date(`${key}T12:00:00Z`);
+const noonUtcToKey = (date: Date) => date.toISOString().slice(0, 10);
+
+// "2026-11-30" + 3 -> "2026-12-03"
+export function addDays(key: string, days: number) {
+  return noonUtcToKey(new Date(keyToNoonUtc(key).getTime() + days * DAY_MS));
+}
+
+// Monday of the week the day belongs to (Finnish weeks start on Monday)
+export function mondayOf(key: string) {
+  const weekday = (keyToNoonUtc(key).getUTCDay() + 6) % 7; // Mon = 0 ... Sun = 6
+  return addDays(key, -weekday);
+}
+
+// ISO 8601 week number, the one used in Finnish calendars ("viikko 49").
+// The week belongs to the year its Thursday is in, and week 1 contains the year's first Thursday.
+export function isoWeekNumber(key: string) {
+  const thursday = keyToNoonUtc(addDays(mondayOf(key), 3));
+  const januaryFirst = Date.UTC(thursday.getUTCFullYear(), 0, 1, 12);
+  return Math.floor((thursday.getTime() - januaryFirst) / DAY_MS / 7) + 1;
+}
