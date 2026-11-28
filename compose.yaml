@@ -1,0 +1,49 @@
+services:
+  client:
+    build: client
+    restart: unless-stopped
+    volumes:
+      - ./client/src:/app/src
+    ports:
+      - 5173:5173
+    depends_on:
+      - server
+
+  server:
+    build: server
+    restart: unless-stopped
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+      - ./project.env:/app/.env
+    ports:
+      - 8000:8000
+    # Better Auth checks the schema on startup, so wait until migrations are done
+    depends_on:
+      database:
+        condition: service_healthy
+      database-migrations:
+        condition: service_completed_successfully
+
+  database:
+    container_name: siivousvuorot_database
+    image: postgres:17.5
+    restart: unless-stopped
+    env_file:
+      - project.env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  database-migrations:
+    image: flyway/flyway:11.10
+    env_file:
+      - project.env
+    depends_on:
+      database:
+        condition: service_healthy
+    volumes:
+      - ./database-migrations:/flyway/db/migration
+    command: -connectRetries=60 -baselineOnMigrate=true migrate
