@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Shift } from "../api/shifts";
 import Loading from "../components/Loading";
+import NewShiftForm, { type CreatedShifts } from "../features/planning/NewShiftForm";
 import PlanningShiftRow from "../features/planning/PlanningShiftRow";
 import { useWeekShifts } from "../features/planning/useWeekShifts";
 import { addDays, dayKey, formatDateKey, groupByDay, isoWeekNumber, mondayOf, todayKey } from "../utils/dates";
@@ -9,17 +10,51 @@ import { addDays, dayKey, formatDateKey, groupByDay, isoWeekNumber, mondayOf, to
 const navButtonClass =
   "flex items-center gap-1 rounded border border-line px-3 py-1.5 text-sm hover:bg-card disabled:opacity-60";
 
-// Manager's week view of every shift, day by day
+// Manager's week view of every shift, day by day, and creating new shifts
 export default function ShiftPlanningPage() {
   const [weekStart, setWeekStart] = useState(() => mondayOf(todayKey()));
-  const { shifts, loadedAt, error } = useWeekShifts(weekStart);
+  const { shifts, loadedAt, error, reload } = useWeekShifts(weekStart);
   const isThisWeek = weekStart === mondayOf(todayKey());
+  const [isCreating, setIsCreating] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Show the week where the new shifts start. If it is already on screen, fetch it again.
+  const handleCreated = ({ count, firstDate, siteName }: CreatedShifts) => {
+    setIsCreating(false);
+    const firstWeek = mondayOf(firstDate);
+    if (firstWeek === weekStart) reload();
+    else setWeekStart(firstWeek);
+    setNotice(
+      count === 1
+        ? `Vuoro luotu: ${siteName}, ${formatDateKey(firstDate)}.`
+        : `${count} vuoroa luotu kohteeseen ${siteName}, ensimmäinen ${formatDateKey(firstDate)}.`,
+    );
+  };
 
   return (
     <section>
-      <h2 className="text-xl font-semibold">Vuorosuunnittelu</h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">Vuorosuunnittelu</h2>
+        {!isCreating && (
+          <button
+            onClick={() => {
+              setIsCreating(true);
+              setNotice(null);
+            }}
+            className="flex items-center gap-1.5 rounded bg-accent px-3 py-1.5 text-sm font-medium text-page hover:bg-sky-300"
+          >
+            <CalendarPlus size={16} aria-hidden="true" /> Uusi vuoro
+          </button>
+        )}
+      </div>
+      {isCreating && <NewShiftForm onCreated={handleCreated} onCancel={() => setIsCreating(false)} />}
+      {notice && (
+        <p role="status" className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm">
+          {notice}
+        </p>
+      )}
 
-      <div className="mb-4 mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium" aria-live="polite">
           Viikko {isoWeekNumber(weekStart)} · {formatDateKey(weekStart)}–{formatDateKey(addDays(weekStart, 6))}
         </p>

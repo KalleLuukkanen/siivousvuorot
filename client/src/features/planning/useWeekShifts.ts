@@ -9,6 +9,8 @@ export function useWeekShifts(weekStart: string) {
   // shifts are not shown while the new ones load (no setState needed in the effect)
   const [result, setResult] = useState<{ weekStart: string; shifts: Shift[]; loadedAt: Date } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bumped by reload(): a new value re-runs the effect for the same week
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     // Ignore the answer if the week changed or the page was left before it arrived
@@ -23,12 +25,14 @@ export function useWeekShifts(weekStart: string) {
     return () => {
       ignore = true;
     };
-  }, [weekStart]);
+  }, [weekStart, version]);
 
   const isCurrent = result?.weekStart === weekStart;
   return {
     shifts: isCurrent ? result.shifts : null,
     loadedAt: isCurrent ? result.loadedAt : null,
     error,
+    // Fetches the week again, e.g. after new shifts were created. The current list stays until then.
+    reload: () => setVersion((v) => v + 1),
   };
 }

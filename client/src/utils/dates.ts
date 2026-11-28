@@ -70,10 +70,14 @@ export function addDays(key: string, days: number) {
   return noonUtcToKey(new Date(keyToNoonUtc(key).getTime() + days * DAY_MS));
 }
 
+// ISO weekday: 1 = Monday ... 7 = Sunday (same numbers as the server uses for repeats)
+export function isoWeekday(key: string) {
+  return keyToNoonUtc(key).getUTCDay() || 7;
+}
+
 // Monday of the week the day belongs to (Finnish weeks start on Monday)
 export function mondayOf(key: string) {
-  const weekday = (keyToNoonUtc(key).getUTCDay() + 6) % 7; // Mon = 0 ... Sun = 6
-  return addDays(key, -weekday);
+  return addDays(key, 1 - isoWeekday(key));
 }
 
 // ISO 8601 week number, the one used in Finnish calendars ("viikko 49").

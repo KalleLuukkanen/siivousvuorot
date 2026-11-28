@@ -27,6 +27,22 @@ export function getShifts({ from, to, scope }: { from: Date; to: Date; scope?: S
   return apiFetch<Shift[]>(`/api/shifts?${params}`);
 }
 
+// A new shift, or a weekly series of them. Times are Finnish time ("HH:MM");
+// an end not after the start means the shift ends the next day.
+export type NewShifts = {
+  siteId: number;
+  cleanerId: string | null; // null = open shift
+  date: string; // "YYYY-MM-DD", the first day
+  startTime: string;
+  endTime: string;
+  // weekdays: 1 = Monday ... 7 = Sunday; untilDate is the last day, inclusive
+  repeat: { weekdays: number[]; untilDate: string } | null;
+};
+
+// The whole series is created or nothing. 409: the cleaner is busy on conflictDates.
+export const createShifts = (newShifts: NewShifts) =>
+  apiFetch<{ ids: number[] }>("/api/shifts", { method: "POST", body: JSON.stringify(newShifts) });
+
 // Cleaner marks their own, already started shift as done
 export const completeShift = (id: number) =>
   apiFetch<{ id: number; completedAt: string }>(`/api/shifts/${id}/complete`, { method: "POST" });

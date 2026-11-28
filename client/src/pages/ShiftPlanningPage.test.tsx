@@ -1,11 +1,19 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { getShifts } from "../api/shifts";
+import { ApiError } from "../api/client";
+import { getEmployees, type Employee } from "../api/employees";
+import { createShifts, getShifts } from "../api/shifts";
+import { getSites } from "../api/sites";
 import { shift } from "../test/shiftFixtures";
 import ShiftPlanningPage from "./ShiftPlanningPage";
 
-vi.mock("../api/shifts", () => ({ getShifts: vi.fn() }));
+vi.mock("../api/shifts", () => ({ getShifts: vi.fn(), createShifts: vi.fn() }));
+vi.mock("../api/sites", () => ({ getSites: vi.fn() }));
+vi.mock("../api/employees", () => ({ getEmployees: vi.fn() }));
 const mockGetShifts = vi.mocked(getShifts);
+const mockCreateShifts = vi.mocked(createShifts);
+const mockGetSites = vi.mocked(getSites);
+const mockGetEmployees = vi.mocked(getEmployees);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -82,4 +90,95 @@ test("shows an error if loading fails", async () => {
   render(<ShiftPlanningPage />);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(/vuorojen haku epäonnistui/i);
+});
+
+describe("creating shifts", () => {
+  const sami: Employee = {
+    id: "2",
+    name: "Sami Siivooja",
+    email: "sami@siivousyritys.example",
+    upcomingShiftCount: 0,
+    absences: [],
+  };
+
+  beforeEach(() => {
+    mockGetShifts.mockResolvedValue([]);
+    mockGetSites.mockResolvedValue([
+      { id: 1, name: "Toimisto Kuusikko", address: "Mallitie 4, Espoo", instructions: null },
+    ]);
+    mockGetEmployees.mockResolvedValue([sami]);
+  });
+
+  // Opens the form and fills in site, cleaner and 18.00-21.00 on today (Wed 7.1.2099)
+  const openAndFill = async () => {
+    render(<ShiftPlanningPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /uusi vuoro/i }));
+    const form = await screen.findByRole("form", { name: "Uusi vuoro" });
+    await userEvent.selectOptions(within(form).getByLabelText("Kohde"), "Toimisto Kuusikko");
+    await userEvent.selectOptions(within(form).getByLabelText("Siivooja"), "Sami Siivooja");
+    await userEvent.type(within(form).getByLabelText("Alkaa"), "18:00");
+    await userEvent.type(within(form).getByLabelText("Päättyy"), "21:00");
+    return form;
+  };
+
+  test("creates one shift and loads the week again", async () => {
+    mockCreateShifts.mockResolvedValue({ ids: [10] });
+    const form = await openAndFill();
+    await userEvent.click(within(form).getByRole("button", { name: "Luo vuoro" }));
+
+    expect(mockCreateShifts).toHaveBeenCalledWith({
+      siteId: 1,
+      cleanerId: "2",
+      date: "2099-01-07",
+      startTime: "18:00",
+      endTime: "21:00",
+      repeat: null,
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("Vuoro luotu: Toimisto Kuusikko, Ke 7.1.");
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    expect(mockGetShifts).toHaveBeenCalledTimes(2);
+  });
+
+  test("repeat suggests the first day's weekday and four weeks, and sends the chosen days", async () => {
+    mockCreateShifts.mockResolvedValue({ ids: [10, 11, 12, 13, 14, 15, 16, 17] });
+    const form = await openAndFill();
+    await userEvent.click(within(form).getByLabelText("Toista viikoittain"));
+
+    expect(within(form).getByLabelText("Ke")).toBeChecked();
+    expect(within(form).getByLabelText("Viimeinen päivä")).toHaveValue("2099-02-03");
+    await userEvent.click(within(form).getByLabelText("Pe"));
+    await userEvent.click(within(form).getByRole("button", { name: "Luo vuorot" }));
+
+    expect(mockCreateShifts).toHaveBeenCalledWith(
+      expect.objectContaining({ repeat: { weekdays: [3, 5], untilDate: "2099-02-03" } }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "8 vuoroa luotu kohteeseen Toimisto Kuusikko, ensimmäinen Ke 7.1.",
+    );
+  });
+
+  test("tells when a shift ends the next day", async () => {
+    render(<ShiftPlanningPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /uusi vuoro/i }));
+    const form = await screen.findByRole("form", { name: "Uusi vuoro" });
+    await userEvent.type(within(form).getByLabelText("Alkaa"), "22:00");
+    await userEvent.type(within(form).getByLabelText("Päättyy"), "06:00");
+
+    expect(within(form).getByLabelText("Päättyy")).toHaveAccessibleDescription("Vuoro päättyy seuraavana päivänä.");
+  });
+
+  test("shows the days on which the cleaner is already busy, and keeps the form", async () => {
+    mockCreateShifts.mockRejectedValue(
+      new ApiError(409, "Cleaner already has overlapping shifts", {
+        conflictDates: ["2099-01-07", "2099-01-14"],
+      }),
+    );
+    const form = await openAndFill();
+    await userEvent.click(within(form).getByRole("button", { name: "Luo vuoro" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Siivoojalla on jo päällekkäinen vuoro: Ke 7.1., Ke 14.1. Vuoroja ei luotu.",
+    );
+    expect(within(form).getByLabelText("Alkaa")).toHaveValue("18:00");
+  });
 });
