@@ -37,13 +37,15 @@ Sovellus aukeaa osoitteessa:
 - Client: http://localhost:5173
 - API: http://localhost:8000
 
-Käynnistyksessä Flyway ajaa tietokantamigraatiot automaattisesti. Server käynnistyy vasta kun ne on ajettu.
+Käynnistyksessä tapahtuu automaattisesti:
+1. Flyway ajaa tietokantamigraatiot.
+2. Server luo kuvitteellisen demodatan (käyttäjät, kohteet, vuorot ja yksi poissaolo), jos sitä ei vielä ole. Vuorot luodaan suhteessa käynnistyspäivään: eilisestä kuuden päivän päähän.
+3. Server käynnistyy.
 
-5. Lisää demodata (toisessa terminaalissa, kun kontit ovat käynnissä):
-   ```bash
-   docker compose exec server npm run seed
-   ```
-   Skriptin voi ajaa useasti; jo olemassa oleva data ohitetaan.
+Uudelleenkäynnistys ei nollaa dataa. Vuorot saa luotua uudelleen tämän päivän mukaan:
+```bash
+docker compose exec server npm run seed -- --reset
+```
 
 ## Demotunnukset
 

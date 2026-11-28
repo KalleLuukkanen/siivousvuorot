@@ -18,6 +18,8 @@ services:
       - ./project.env:/app/.env
     ports:
       - 8000:8000
+    # Create demo data (only what's missing) before starting the server
+    command: sh -c "npm run seed && npm run dev"
     # Better Auth checks the schema on startup, so wait until migrations are done
     depends_on:
       database:
