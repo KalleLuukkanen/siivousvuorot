@@ -53,3 +53,9 @@ export async function findCleanersWithAbsences() {
         WHERE u.role = 'cleaner'
         ORDER BY u.name`;
 }
+
+// Case-insensitive, like the app_user_email_unique index
+export async function emailExists(email: string) {
+    const [row] = await sql`SELECT 1 FROM app_user WHERE lower(email) = lower(${email})`;
+    return row !== undefined;
+}

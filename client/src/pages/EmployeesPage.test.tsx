@@ -1,9 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
-import { getEmployees, type Employee } from "../api/employees";
+import userEvent from "@testing-library/user-event";
+import { ApiError } from "../api/client";
+import { createEmployee, getEmployees, type Employee } from "../api/employees";
 import EmployeesPage from "./EmployeesPage";
 
-vi.mock("../api/employees", () => ({ getEmployees: vi.fn() }));
+vi.mock("../api/employees", () => ({ getEmployees: vi.fn(), createEmployee: vi.fn() }));
 const mockGetEmployees = vi.mocked(getEmployees);
+const mockCreateEmployee = vi.mocked(createEmployee);
 
 const employee = (overrides: Partial<Employee>): Employee => ({
   id: "1",
@@ -67,4 +70,65 @@ test("shows an error if loading fails", async () => {
   render(<EmployeesPage />);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(/työntekijöiden haku epäonnistui/i);
+});
+
+describe("adding an employee", () => {
+  const fillForm = async (form: HTMLElement) => {
+    await userEvent.type(within(form).getByLabelText("Nimi"), "Mikko Mallikas");
+    await userEvent.type(within(form).getByLabelText("Sähköposti"), "mikko.mallikas@siivousyritys.example");
+    const password = within(form).getByLabelText("Aloitussalasana");
+    expect(password).toHaveAccessibleDescription(/vähintään 8 merkkiä/i);
+    await userEvent.type(password, "salasana1");
+  };
+
+  test("adds the new cleaner to the list in alphabetical order", async () => {
+    mockGetEmployees.mockResolvedValue([employee({}), employee({ id: "2", name: "Pekka Heikkinen" })]);
+    mockCreateEmployee.mockResolvedValue(
+      employee({ id: "9", name: "Mikko Mallikas", email: "mikko.mallikas@siivousyritys.example", upcomingShiftCount: 0 }),
+    );
+    render(<EmployeesPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /lisää työntekijä/i }));
+    const form = screen.getByRole("form", { name: "Lisää työntekijä" });
+    await fillForm(form);
+    await userEvent.click(within(form).getByRole("button", { name: "Lisää" }));
+
+    expect(mockCreateEmployee).toHaveBeenCalledWith({
+      name: "Mikko Mallikas",
+      email: "mikko.mallikas@siivousyritys.example",
+      password: "salasana1",
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("Mikko Mallikas lisätty.");
+    const names = within(screen.getByRole("list", { name: "Siivoojat" }))
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(names).toEqual(["Aino Laine", "Mikko Mallikas", "Pekka Heikkinen"]);
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+  });
+
+  test("tells when the email is already in use", async () => {
+    mockGetEmployees.mockResolvedValue([employee({})]);
+    mockCreateEmployee.mockRejectedValue(new ApiError(409, "Email is already in use"));
+    render(<EmployeesPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /lisää työntekijä/i }));
+    const form = screen.getByRole("form", { name: "Lisää työntekijä" });
+    await fillForm(form);
+    await userEvent.click(within(form).getByRole("button", { name: "Lisää" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sähköpostiosoite on jo käytössä.");
+    // The form stays open with what was typed
+    expect(within(form).getByLabelText("Nimi")).toHaveValue("Mikko Mallikas");
+  });
+
+  test("cancel closes the form without saving", async () => {
+    mockGetEmployees.mockResolvedValue([employee({})]);
+    render(<EmployeesPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /lisää työntekijä/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Peruuta" }));
+
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    expect(mockCreateEmployee).not.toHaveBeenCalled();
+  });
 });

@@ -13,3 +13,9 @@ export type Employee = {
 
 // Every cleaner, alphabetically (manager only)
 export const getEmployees = () => apiFetch<Employee[]>("/api/employees");
+
+export type NewEmployee = { name: string; email: string; password: string };
+
+// Creates a cleaner who can log in right away with this email and password
+export const createEmployee = (employee: NewEmployee) =>
+  apiFetch<Employee>("/api/employees", { method: "POST", body: JSON.stringify(employee) });

@@ -36,6 +36,7 @@ app.get("/api/sites", requireRole("manager"), sitesController.listSites);
 app.put("/api/sites/:id", requireRole("manager"), sitesController.updateSite);
 
 app.get("/api/employees", requireRole("manager"), employeesController.listEmployees);
+app.post("/api/employees", requireRole("manager"), employeesController.createEmployee);
 
 // Both roles: the controller limits cleaners to their own shifts
 app.get("/api/shifts", shiftsController.listShifts);

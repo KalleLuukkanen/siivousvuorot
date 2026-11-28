@@ -33,6 +33,10 @@ services:
     restart: unless-stopped
     env_file:
       - project.env
+    # Named volume: the data survives when the container is recreated (e.g. after a project.env change).
+    # Without it Postgres used an anonymous volume, and a recreated container started with an empty database.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 2s
@@ -49,3 +53,6 @@ services:
     volumes:
       - ./database-migrations:/flyway/db/migration
     command: -connectRetries=60 -baselineOnMigrate=true migrate
+
+volumes:
+  pgdata:

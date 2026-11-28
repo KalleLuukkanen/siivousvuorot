@@ -62,7 +62,7 @@ Kaikki henkilöt ovat kuvitteellisia. Salasana kaikille: `demo1234`
 | Siivooja | liisa.niemi@siivousyritys.example |
 | Siivooja | pekka.heikkinen@siivousyritys.example |
 
-Julkinen rekisteröityminen on estetty; käyttäjät luodaan palvelimella (seed-skripti).
+Julkinen rekisteröityminen on estetty. Käyttäjät luodaan palvelimella: demotunnukset seed-skriptillä, uudet siivoojat työnjohtajan **Työntekijät**-sivulla. Demodatan palautus poistaa työnjohtajan lisäämät käyttäjät.
 
 ## Rakenne
 
@@ -117,7 +117,7 @@ docker compose exec server npx auth@latest generate
 # Pysäytä kontit
 docker compose down
 
-# Pysäytä ja tyhjennä tietokanta kokonaan
+# Pysäytä ja tyhjennä tietokanta kokonaan (poistaa nimetyn pgdata-volumen)
 docker compose down -v
 ```
 

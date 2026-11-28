@@ -80,12 +80,20 @@ export async function seedUsers() {
 }
 
 // Deletes all sites, shifts and absences and recreates them relative to today.
+// Also removes users added through the app, so a public demo doesn't collect reviewers' accounts.
 // Runs in one transaction: if anything fails, the old data stays untouched.
 export async function resetDemoData() {
+    const demoEmails = DEMO_USERS.map((user) => user.email);
     await sql.begin(async (tx) => {
         await tx`DELETE FROM absence`;
         await tx`DELETE FROM shift`;
         await tx`DELETE FROM site`;
+
+        // session and account have no ON DELETE CASCADE (Better Auth's schema), so delete them first
+        // tx(demoEmails) expands the array into a list: ('maija...', 'sami...', ...)
+        await tx`DELETE FROM session WHERE "userId" IN (SELECT id FROM app_user WHERE email NOT IN ${tx(demoEmails)})`;
+        await tx`DELETE FROM account WHERE "userId" IN (SELECT id FROM app_user WHERE email NOT IN ${tx(demoEmails)})`;
+        await tx`DELETE FROM app_user WHERE email NOT IN ${tx(demoEmails)}`;
 
         for (const site of DEMO_SITES) {
             const [{ id: siteId }] = await tx`

@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
-import { CalendarX, Mail } from "lucide-react";
+import { CalendarX, Mail, UserPlus } from "lucide-react";
 import { getEmployees, type Employee } from "../api/employees";
 import Loading from "../components/Loading";
 import { ABSENCE_REASON_LABELS, formatAbsencePeriod } from "../features/absences/absenceLabels";
+import AddEmployeeForm from "../features/employees/AddEmployeeForm";
 
 // Manager's list of cleaners with their coming week and their absences
 export default function EmployeesPage() {
   const [employees, setEmployees] = useState<Employee[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     // Ignore the answer if the page was left before it arrived (and StrictMode's double run)
@@ -20,9 +23,37 @@ export default function EmployeesPage() {
     };
   }, []);
 
+  const handleCreated = (created: Employee) => {
+    // Keep the list alphabetical, like the server sorts it
+    setEmployees((current) =>
+      current ? [...current, created].sort((a, b) => a.name.localeCompare(b.name, "fi")) : [created],
+    );
+    setIsAdding(false);
+    setNotice(`${created.name} lisätty. Hän voi kirjautua osoitteella ${created.email} ja antamallasi salasanalla.`);
+  };
+
   return (
     <section>
-      <h2 className="mb-4 text-xl font-semibold">Työntekijät</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">Työntekijät</h2>
+        {!isAdding && (
+          <button
+            onClick={() => {
+              setIsAdding(true);
+              setNotice(null);
+            }}
+            className="flex items-center gap-1.5 rounded bg-accent px-3 py-1.5 text-sm font-medium text-page hover:bg-sky-300"
+          >
+            <UserPlus size={16} aria-hidden="true" /> Lisää työntekijä
+          </button>
+        )}
+      </div>
+      {isAdding && <AddEmployeeForm onCreated={handleCreated} onCancel={() => setIsAdding(false)} />}
+      {notice && (
+        <p role="status" className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm">
+          {notice}
+        </p>
+      )}
       <EmployeeList employees={employees} error={error} />
     </section>
   );
