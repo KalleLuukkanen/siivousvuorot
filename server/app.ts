@@ -1,9 +1,11 @@
-import express from "express";
+import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import morgan from "morgan";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./auth.js";
 import { attachUser, requireAuth, requireRole } from "./middleware/auth.js";
+import * as sitesController from "./controllers/sitesController.js";
+import * as shiftsController from "./controllers/shiftsController.js";
 
 const app = express();
 
@@ -27,9 +29,16 @@ app.get("/api/me", (req, res) => {
     res.json(req.user);
 });
 
-// Temporary route to verify role checks; replace with real manager routes
-app.get("/api/manager-only", requireRole("manager"), (_req, res) => {
-    res.json({ message: "Hello, manager" });
+app.get("/api/sites", requireRole("manager"), sitesController.listSites);
+
+// Both roles: the controller limits cleaners to their own shifts
+app.get("/api/shifts", shiftsController.listShifts);
+
+// Errors passed with next(err) end up here. Log the details, but don't leak them to the client.
+// Express recognises an error handler by its four parameters, so _next must stay.
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error(err);
+    res.status(500).json({ message: "Internal server error" });
 });
 
 export default app;
