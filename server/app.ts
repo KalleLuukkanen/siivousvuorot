@@ -40,6 +40,7 @@ app.post("/api/employees", requireRole("manager"), employeesController.createEmp
 
 // Both roles: the controller limits cleaners to their own shifts
 app.get("/api/shifts", shiftsController.listShifts);
+app.post("/api/shifts", requireRole("manager"), shiftsController.createShifts);
 app.post("/api/shifts/:id/complete", requireRole("cleaner"), shiftsController.completeShift);
 app.get("/api/shifts/:id/substitutes", requireRole("manager"), shiftsController.listSubstitutes);
 app.post("/api/shifts/:id/assign", requireRole("manager"), shiftsController.assignSubstitute);

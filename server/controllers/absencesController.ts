@@ -3,17 +3,7 @@
 import type { Request, Response, NextFunction } from "express";
 import * as absencesRepository from "../repositories/absencesRepository.js";
 import { ABSENCE_REASONS, type AbsenceReason } from "../repositories/absencesRepository.js";
-import { TIME_ZONE } from "../config.js";
-
-// en-CA formats as YYYY-MM-DD, so dates compare correctly as plain strings
-const todayInFinland = () => new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date());
-
-// A real calendar date in YYYY-MM-DD form (rejects e.g. 2026-02-30)
-function isDateString(value: unknown): value is string {
-    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const date = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-}
+import { isDateString, todayInFinland } from "../dates.js";
 
 const isReason = (value: unknown): value is AbsenceReason =>
     ABSENCE_REASONS.includes(value as AbsenceReason);

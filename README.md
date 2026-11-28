@@ -100,7 +100,13 @@ Lisää uusi tiedosto `database-migrations/`-kansioon seuraavalla versionumeroll
 ## Testit
 
 ```bash
+# Käyttöliittymä (Vitest + React Testing Library)
 cd client
+npm install
+npm test
+
+# Palvelimen puhdas logiikka, esim. toistuvien vuorojen päivät (Vitest, ei tarvitse tietokantaa)
+cd server
 npm install
 npm test
 ```

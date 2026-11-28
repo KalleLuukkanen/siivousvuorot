@@ -5,9 +5,13 @@ import * as shiftsRepository from "../repositories/shiftsRepository.js";
 import { SHIFT_SCOPES, type ShiftScope } from "../repositories/shiftsRepository.js";
 import * as usersRepository from "../repositories/usersRepository.js";
 import { rankSubstitutes } from "../services/substitutes.js";
+import { expandDates, MAX_REPEAT_DAYS, type Repeat } from "../services/recurrence.js";
+import { daysBetween, isDateString, todayInFinland } from "../dates.js";
 
 // Postgres error code for a violated exclusion constraint (here: shift_no_double_booking)
 const EXCLUSION_VIOLATION = "23P01";
+// Postgres error code for a missing referenced row (here: unknown site_id)
+const FOREIGN_KEY_VIOLATION = "23503";
 
 function parseShiftId(value: string) {
     const id = Number(value);
@@ -148,6 +152,102 @@ export async function assignSubstitute(req: Request, res: Response, next: NextFu
         // The substitute got another overlapping shift in the meantime
         if ((err as { code?: string }).code === EXCLUSION_VIOLATION) {
             return res.status(409).json({ message: "Cleaner already has an overlapping shift" });
+        }
+        next(err);
+    }
+}
+
+// "HH:MM", 00:00-23:59
+const isTimeString = (value: unknown): value is string =>
+    typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+// Validates the optional repeat. Returns the repeat (or null for none), or an error message.
+function parseRepeat(value: unknown, startDate: string): { repeat: Repeat | null } | { error: string } {
+    if (value === undefined || value === null) return { repeat: null };
+    const { weekdays, untilDate } = value as { weekdays?: unknown; untilDate?: unknown };
+
+    if (
+        !Array.isArray(weekdays) ||
+        weekdays.length === 0 ||
+        !weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)
+    ) {
+        return { error: "repeat.weekdays must be a non-empty list of 1-7 (Monday-Sunday)" };
+    }
+    if (!isDateString(untilDate)) {
+        return { error: "repeat.untilDate must be a date (YYYY-MM-DD)" };
+    }
+    if (untilDate < startDate) {
+        return { error: "repeat.untilDate can't be before date" };
+    }
+    if (daysBetween(startDate, untilDate) > MAX_REPEAT_DAYS) {
+        return { error: `A series can be at most ${MAX_REPEAT_DAYS} days long` };
+    }
+    return { repeat: { weekdays, untilDate } };
+}
+
+// POST /api/shifts  (manager only, see app.ts)
+// { siteId, cleanerId: string | null, date: "YYYY-MM-DD", startTime: "HH:MM", endTime: "HH:MM",
+//   repeat?: { weekdays: [1-7], untilDate: "YYYY-MM-DD" } | null }
+// Times are Finnish time; an end not after the start means the shift ends the next day.
+// The whole series is created or nothing: if the cleaner is busy on some day, the answer is 409
+// with those days, so the manager can change the plan.
+export async function createShifts(req: Request, res: Response, next: NextFunction) {
+    const { siteId, cleanerId = null, date, startTime, endTime, repeat: repeatBody } = req.body ?? {};
+
+    if (!Number.isInteger(siteId) || siteId <= 0) {
+        return res.status(400).json({ message: "siteId must be a positive integer" });
+    }
+    if (cleanerId !== null && (typeof cleanerId !== "string" || cleanerId === "")) {
+        return res.status(400).json({ message: "cleanerId must be a user id or null" });
+    }
+    if (!isDateString(date)) {
+        return res.status(400).json({ message: "date must be a date (YYYY-MM-DD)" });
+    }
+    // Planning is for the future; past shifts would change history
+    if (date < todayInFinland()) {
+        return res.status(400).json({ message: "date can't be in the past" });
+    }
+    if (!isTimeString(startTime) || !isTimeString(endTime)) {
+        return res.status(400).json({ message: "startTime and endTime must be times (HH:MM)" });
+    }
+    if (startTime === endTime) {
+        return res.status(400).json({ message: "endTime must differ from startTime" });
+    }
+    const parsed = parseRepeat(repeatBody, date);
+    if ("error" in parsed) {
+        return res.status(400).json({ message: parsed.error });
+    }
+
+    const dates = expandDates(date, parsed.repeat);
+    if (dates.length === 0) {
+        return res.status(400).json({ message: "None of the selected weekdays falls in the period" });
+    }
+    const newShifts = { siteId, cleanerId, dates, startTime, endTime };
+
+    try {
+        if (cleanerId !== null) {
+            // Only cleaners can be put on shifts, never a manager
+            const cleaner = await usersRepository.findUserById(cleanerId);
+            if (!cleaner || cleaner.role !== "cleaner") {
+                return res.status(400).json({ message: "cleanerId must be a cleaner" });
+            }
+            // Checked first to tell which days collide; the constraint below is still the final guard
+            const conflictDates = await shiftsRepository.findConflictingDates({ ...newShifts, cleanerId });
+            if (conflictDates.length > 0) {
+                return res.status(409).json({ message: "Cleaner already has overlapping shifts", conflictDates });
+            }
+        }
+
+        const ids = await shiftsRepository.createShifts(newShifts);
+        res.status(201).json({ ids });
+    } catch (err) {
+        const code = (err as { code?: string }).code;
+        if (code === FOREIGN_KEY_VIOLATION) {
+            return res.status(400).json({ message: "Unknown site" });
+        }
+        // A shift was added for the cleaner between the check and the insert
+        if (code === EXCLUSION_VIOLATION) {
+            return res.status(409).json({ message: "Cleaner already has overlapping shifts", conflictDates: [] });
         }
         next(err);
     }

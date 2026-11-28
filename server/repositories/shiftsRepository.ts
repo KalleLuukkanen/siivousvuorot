@@ -199,3 +199,55 @@ export async function assignCleaner(shiftId: number, cleanerId: string) {
         RETURNING s.id`;
     return shift;
 }
+
+export type NewShifts = {
+    siteId: number;
+    // null = open shift
+    cleanerId: string | null;
+    // Finnish calendar days, one shift per day
+    dates: string[];
+    // "HH:MM" Finnish time. An end not after the start means the shift ends the next day (night shift).
+    startTime: string;
+    endTime: string;
+};
+
+// The planned shifts as rows (date, starts_at, ends_at), for use in a WITH clause.
+// date + time gives a local timestamp; AT TIME ZONE turns it into the real moment in Finnish time,
+// so 18:00 stays 18:00 also on the other side of a daylight saving change.
+function plannedShifts({ dates, startTime, endTime }: Pick<NewShifts, "dates" | "startTime" | "endTime">) {
+    return sql`
+        SELECT
+            d::text AS date,
+            (d + ${startTime}::time) AT TIME ZONE ${TIME_ZONE} AS starts_at,
+            (d + CASE WHEN ${endTime}::time <= ${startTime}::time THEN 1 ELSE 0 END + ${endTime}::time)
+                AT TIME ZONE ${TIME_ZONE} AS ends_at
+        FROM unnest(${sql.array(dates)}::date[]) AS d`;
+}
+
+// Days on which the cleaner already has a shift overlapping the planned one
+export async function findConflictingDates(newShifts: NewShifts & { cleanerId: string }) {
+    const rows = await sql<{ date: string }[]>`
+        WITH planned AS (${plannedShifts(newShifts)})
+        SELECT p.date
+        FROM planned p
+        WHERE EXISTS (
+            SELECT 1 FROM shift s
+            WHERE s.cleaner_id = ${newShifts.cleanerId}
+              AND tstzrange(s.starts_at, s.ends_at) && tstzrange(p.starts_at, p.ends_at)
+        )
+        ORDER BY p.date`;
+    return rows.map((row) => row.date);
+}
+
+// Creates every shift of the series in one statement: either all rows are inserted or none.
+// A double booking is stopped by the shift_no_double_booking constraint (Postgres error 23P01).
+export async function createShifts(newShifts: NewShifts) {
+    const rows = await sql<{ id: number }[]>`
+        WITH planned AS (${plannedShifts(newShifts)})
+        INSERT INTO shift (site_id, cleaner_id, starts_at, ends_at)
+        SELECT ${newShifts.siteId}, ${newShifts.cleanerId}, p.starts_at, p.ends_at
+        FROM planned p
+        ORDER BY p.starts_at
+        RETURNING id`;
+    return rows.map((row) => row.id);
+}
