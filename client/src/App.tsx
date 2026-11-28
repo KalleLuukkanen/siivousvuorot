@@ -1,41 +1,33 @@
-import { Routes, Route } from "react-router-dom";
-import { LogOut, Sparkles } from "lucide-react";
-import { useAuth, type Role } from "./context/AuthContext";
-import Loading from "./components/Loading";
-import AuthForm from "./features/auth/AuthForm";
-import { COMPANY_NAME } from "./config";
-
-const ROLE_LABELS: Record<Role, string> = {
-  manager: "Työnjohtaja",
-  cleaner: "Siivooja",
-};
-
-function Home() {
-  const { user, isPending, signOut } = useAuth();
-
-  if (isPending) return <Loading />;
-  if (!user) return <AuthForm />;
-
-  return (
-    <div className="flex flex-col items-center gap-4">
-      <p>Hei, {user.name}!</p>
-      <p className="text-sm text-muted">Rooli: {ROLE_LABELS[user.role]}</p>
-      <button className="flex items-center gap-2 rounded border border-line px-3 py-2 hover:bg-card" onClick={signOut}>
-        <LogOut size={16} /> Kirjaudu ulos
-      </button>
-    </div>
-  );
-}
+import { Routes, Route, Navigate } from "react-router-dom";
+import RequireAuth from "./features/auth/RequireAuth";
+import Layout from "./components/Layout";
+import LoginPage from "./pages/LoginPage";
+import HomePage from "./pages/HomePage";
+import ShiftPlanningPage from "./pages/ShiftPlanningPage";
+import MyShiftsPage from "./pages/MyShiftsPage";
 
 export default function App() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-8">
-      <h1 className="flex items-center gap-2 text-3xl font-bold">
-        {COMPANY_NAME}
-      </h1>
-      <Routes>
-        <Route path="/" element={<Home />} />
-      </Routes>
-    </main>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+
+      {/* Everything below requires login and shares the top bar */}
+      <Route element={<RequireAuth />}>
+        <Route element={<Layout />}>
+          <Route path="/" element={<HomePage />} />
+
+          <Route element={<RequireAuth role="manager" />}>
+            <Route path="/vuorosuunnittelu" element={<ShiftPlanningPage />} />
+          </Route>
+
+          <Route element={<RequireAuth role="cleaner" />}>
+            <Route path="/vuorot" element={<MyShiftsPage />} />
+          </Route>
+        </Route>
+      </Route>
+
+      {/* Unknown URL: let "/" decide where the user belongs */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
