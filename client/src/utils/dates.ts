@@ -41,3 +41,13 @@ export function groupByDay<T>(items: T[], getDate: (item: T) => Date) {
   }
   return groups;
 }
+
+// Today's Finnish calendar day as "YYYY-MM-DD" (the format of <input type="date">)
+export function todayKey() {
+  return dayKey(new Date());
+}
+
+// "2026-11-30" -> "Ma 30.11.". Noon UTC is the same calendar day in Finland all year round.
+export function formatDateKey(key: string) {
+  return formatDay(new Date(`${key}T12:00:00Z`));
+}

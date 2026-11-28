@@ -6,6 +6,7 @@ import { AuthContext, type AuthContextValue, type User } from "./context/AuthCon
 
 // These tests are about routing; pages that load data get an empty list instead of a real request
 vi.mock("./api/shifts", () => ({ getShifts: vi.fn().mockResolvedValue([]) }));
+vi.mock("./api/absences", () => ({ getMyAbsences: vi.fn().mockResolvedValue([]) }));
 
 const manager: User = { id: "1", name: "Maija Johtaja", email: "maija@example.com", role: "manager" };
 const cleaner: User = { id: "2", name: "Sami Siivooja", email: "sami@example.com", role: "cleaner" };
@@ -106,6 +107,8 @@ describe("menu", () => {
 
     expect(screen.getByRole("heading", { name: /^ilmoita poissaolo$/i })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: /päävalikko/i })).not.toBeInTheDocument();
+    // Let the page finish loading (the form appears when there are no absences)
+    expect(await screen.findByRole("button", { name: /ilmoita poissaolo/i })).toBeInTheDocument();
   });
 
   test("closes with Escape and with a click outside", async () => {
