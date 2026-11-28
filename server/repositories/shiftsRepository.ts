@@ -50,3 +50,27 @@ export async function findShifts({ from, to, cleanerId }: FindShiftsFilter) {
           ${cleanerId ? sql`AND s.cleaner_id = ${cleanerId}` : sql``}
         ORDER BY s.starts_at, site.name`;
 }
+
+// The fields needed to decide whether a shift may be changed
+export async function findShiftById(id: number) {
+    const [shift] = await sql<{ id: number; cleanerId: string | null; completedAt: Date | null }[]>`
+        SELECT id, cleaner_id AS "cleanerId", completed_at AS "completedAt"
+        FROM shift
+        WHERE id = ${id}`;
+    return shift;
+}
+
+// Marks the shift done, but only if every rule holds at the moment of the UPDATE:
+// it is this cleaner's shift, it has started and it isn't done yet.
+// Returns undefined if no row matched; the caller then finds out which rule failed.
+export async function markShiftCompleted(id: number, cleanerId: string) {
+    const [shift] = await sql<{ id: number; completedAt: Date }[]>`
+        UPDATE shift
+        SET completed_at = now()
+        WHERE id = ${id}
+          AND cleaner_id = ${cleanerId}
+          AND starts_at <= now()
+          AND completed_at IS NULL
+        RETURNING id, completed_at AS "completedAt"`;
+    return shift;
+}

@@ -1,11 +1,22 @@
 import { CheckCircle2, Clock, MapPin, TriangleAlert } from "lucide-react";
 import type { Shift } from "../../api/shifts";
 import { formatTimeRange } from "../../utils/dates";
+import CompleteShiftButton from "./CompleteShiftButton";
+
+type Props = {
+  shift: Shift;
+  // The moment to compare against; passed in so rendering doesn't depend on the clock
+  now: Date;
+  // When given, the "Merkitse tehdyksi" button is shown for started, unfinished shifts
+  onComplete?: (shift: Shift) => Promise<void>;
+};
 
 // One shift as a card. Used in the cleaner's list; the manager view can reuse it later.
-export default function ShiftCard({ shift }: { shift: Shift }) {
+export default function ShiftCard({ shift, now, onComplete }: Props) {
   const startsAt = new Date(shift.startsAt);
   const endsAt = new Date(shift.endsAt);
+  // Same rules as the server; the server still decides, this only hides a button that would fail
+  const canComplete = onComplete && !shift.completedAt && !shift.needsCover && startsAt <= now;
 
   return (
     <article className="rounded-lg border border-line bg-card p-4">
@@ -27,6 +38,8 @@ export default function ShiftCard({ shift }: { shift: Shift }) {
       {shift.site.instructions && (
         <p className="mt-3 border-t border-line pt-3 text-sm">{shift.site.instructions}</p>
       )}
+
+      {canComplete && <CompleteShiftButton onComplete={() => onComplete(shift)} />}
     </article>
   );
 }

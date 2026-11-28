@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getShifts, type Shift } from "../api/shifts";
+import { completeShift, getShifts, type Shift } from "../api/shifts";
 import Loading from "../components/Loading";
 import ShiftCard from "../features/shifts/ShiftCard";
 import { formatDay, groupByDay } from "../utils/dates";
@@ -19,27 +19,47 @@ function currentPeriod() {
 export default function MyShiftsPage() {
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // When the shifts were loaded: decides which shifts have started (reloading the page refreshes it)
+  const [loadedAt, setLoadedAt] = useState(() => new Date());
 
   useEffect(() => {
     // Ignore the answer if the page was left before it arrived (and StrictMode's double run)
     let ignore = false;
     getShifts(currentPeriod())
-      .then((data) => !ignore && setShifts(data))
+      .then((data) => {
+        if (ignore) return;
+        setLoadedAt(new Date());
+        setShifts(data);
+      })
       .catch(() => !ignore && setError("Vuorojen haku epäonnistui. Yritä myöhemmin uudelleen."));
     return () => {
       ignore = true;
     };
   }, []);
 
+  // Errors are thrown on to the button, which shows them next to the shift
+  const handleComplete = async (shift: Shift) => {
+    const { completedAt } = await completeShift(shift.id);
+    // Update just this shift from the server's answer instead of reloading the whole list
+    setShifts((current) => current?.map((s) => (s.id === shift.id ? { ...s, completedAt } : s)) ?? null);
+  };
+
   return (
     <section>
       <h2 className="mb-4 text-xl font-semibold">Omat vuorot</h2>
-      <ShiftList shifts={shifts} error={error} />
+      <ShiftList shifts={shifts} now={loadedAt} error={error} onComplete={handleComplete} />
     </section>
   );
 }
 
-function ShiftList({ shifts, error }: { shifts: Shift[] | null; error: string | null }) {
+type ShiftListProps = {
+  shifts: Shift[] | null;
+  now: Date;
+  error: string | null;
+  onComplete: (shift: Shift) => Promise<void>;
+};
+
+function ShiftList({ shifts, now, error, onComplete }: ShiftListProps) {
   if (error) {
     return (
       <p role="alert" className="text-red-300">
@@ -62,7 +82,7 @@ function ShiftList({ shifts, error }: { shifts: Shift[] | null; error: string | 
           </h3>
           <div className="space-y-3">
             {dayShifts.map((shift) => (
-              <ShiftCard key={shift.id} shift={shift} />
+              <ShiftCard key={shift.id} shift={shift} now={now} onComplete={onComplete} />
             ))}
           </div>
         </div>

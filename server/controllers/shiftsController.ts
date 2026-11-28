@@ -45,3 +45,35 @@ export async function listShifts(req: Request, res: Response, next: NextFunction
         next(err);
     }
 }
+
+// POST /api/shifts/:id/complete  (cleaner only, see app.ts)
+export async function completeShift(req: Request, res: Response, next: NextFunction) {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ message: "Invalid shift id" });
+    }
+    const user = req.user!;
+
+    try {
+        // Try the update first: the conditions are checked inside one SQL statement,
+        // so two quick clicks (or two tabs) can't both succeed.
+        const completed = await shiftsRepository.markShiftCompleted(id, user.id);
+        if (completed) {
+            return res.json(completed);
+        }
+
+        // Nothing was updated: look up why, to give a useful error
+        const shift = await shiftsRepository.findShiftById(id);
+        // Someone else's shift gets the same answer as a missing one, so ids of other
+        // people's shifts can't be probed
+        if (!shift || shift.cleanerId !== user.id) {
+            return res.status(404).json({ message: "Shift not found" });
+        }
+        if (shift.completedAt) {
+            return res.status(409).json({ message: "Shift is already completed" });
+        }
+        return res.status(409).json({ message: "Shift has not started yet" });
+    } catch (err) {
+        next(err);
+    }
+}

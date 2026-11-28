@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react";
-import { getShifts, type Shift } from "../api/shifts";
+import userEvent from "@testing-library/user-event";
+import { completeShift, getShifts, type Shift } from "../api/shifts";
 import MyShiftsPage from "./MyShiftsPage";
 
-// Replace the API module: tests control what getShifts returns
-vi.mock("../api/shifts", () => ({ getShifts: vi.fn() }));
+// Replace the API module: tests control what the API functions return
+vi.mock("../api/shifts", () => ({ getShifts: vi.fn(), completeShift: vi.fn() }));
 const mockGetShifts = vi.mocked(getShifts);
+const mockCompleteShift = vi.mocked(completeShift);
 
 const site = { id: 1, name: "Toimisto Kuusikko", address: "Mallitie 4, Espoo", instructions: "Roskat lajitellaan." };
 const cleaner = { id: "2", name: "Sami Siivooja" };
@@ -58,4 +60,51 @@ test("shows an error if loading fails", async () => {
   render(<MyShiftsPage />);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(/epäonnistui/i);
+});
+
+describe("marking a shift done", () => {
+  // The button depends on the current time, so these shifts are relative to now
+  const HOUR = 60 * 60 * 1000;
+  const startedShift = () =>
+    shift({
+      id: 7,
+      startsAt: new Date(Date.now() - HOUR).toISOString(),
+      endsAt: new Date(Date.now() + HOUR).toISOString(),
+    });
+
+  test("marks a started shift done", async () => {
+    mockGetShifts.mockResolvedValue([startedShift()]);
+    mockCompleteShift.mockResolvedValue({ id: 7, completedAt: new Date().toISOString() });
+    render(<MyShiftsPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /merkitse tehdyksi/i }));
+
+    expect(mockCompleteShift).toHaveBeenCalledWith(7);
+    expect(await screen.findByText("Tehty")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /merkitse tehdyksi/i })).not.toBeInTheDocument();
+  });
+
+  test("has no button for future, completed or absence shifts", async () => {
+    const tomorrow = Date.now() + 24 * HOUR;
+    mockGetShifts.mockResolvedValue([
+      shift({ id: 1, startsAt: new Date(tomorrow).toISOString(), endsAt: new Date(tomorrow + HOUR).toISOString() }),
+      { ...startedShift(), id: 2, completedAt: new Date().toISOString() },
+      { ...startedShift(), id: 3, needsCover: true },
+    ]);
+    render(<MyShiftsPage />);
+
+    expect(await screen.findByText("Tehty")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /merkitse tehdyksi/i })).not.toBeInTheDocument();
+  });
+
+  test("shows an error and lets the user retry if saving fails", async () => {
+    mockGetShifts.mockResolvedValue([startedShift()]);
+    mockCompleteShift.mockRejectedValue(new Error("409"));
+    render(<MyShiftsPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /merkitse tehdyksi/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/merkintä epäonnistui/i);
+    expect(screen.getByRole("button", { name: /merkitse tehdyksi/i })).toBeEnabled();
+  });
 });

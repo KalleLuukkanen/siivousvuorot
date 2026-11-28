@@ -33,6 +33,7 @@ app.get("/api/sites", requireRole("manager"), sitesController.listSites);
 
 // Both roles: the controller limits cleaners to their own shifts
 app.get("/api/shifts", shiftsController.listShifts);
+app.post("/api/shifts/:id/complete", requireRole("cleaner"), shiftsController.completeShift);
 
 // Errors passed with next(err) end up here. Log the details, but don't leak them to the client.
 // Express recognises an error handler by its four parameters, so _next must stay.

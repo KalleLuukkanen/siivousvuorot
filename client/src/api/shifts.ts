@@ -19,3 +19,7 @@ export function getShifts(period?: { from: Date; to: Date }) {
     : "";
   return apiFetch<Shift[]>(`/api/shifts${query}`);
 }
+
+// Cleaner marks their own, already started shift as done
+export const completeShift = (id: number) =>
+  apiFetch<{ id: number; completedAt: string }>(`/api/shifts/${id}/complete`, { method: "POST" });
