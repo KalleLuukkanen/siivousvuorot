@@ -46,7 +46,7 @@ export default function MyShiftsPage() {
 
   return (
     <section>
-      <h2 className="mb-4 text-xl font-semibold">Omat vuorot</h2>
+      <h2 className="mb-4 text-xl font-semibold">Tulevat vuorot</h2>
       <ShiftList shifts={shifts} now={loadedAt} error={error} onComplete={handleComplete} />
     </section>
   );

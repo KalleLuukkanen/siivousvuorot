@@ -5,6 +5,8 @@ import LoginPage from "./pages/LoginPage";
 import HomePage from "./pages/HomePage";
 import ShiftPlanningPage from "./pages/ShiftPlanningPage";
 import MyShiftsPage from "./pages/MyShiftsPage";
+import PastShiftsPage from "./pages/PastShiftsPage";
+import AbsencePage from "./pages/AbsencePage";
 
 export default function App() {
   return (
@@ -22,6 +24,8 @@ export default function App() {
 
           <Route element={<RequireAuth role="cleaner" />}>
             <Route path="/vuorot" element={<MyShiftsPage />} />
+            <Route path="/vuorot/menneet" element={<PastShiftsPage />} />
+            <Route path="/poissaolo" element={<AbsencePage />} />
           </Route>
         </Route>
       </Route>

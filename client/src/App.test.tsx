@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
 import { AuthContext, type AuthContextValue, type User } from "./context/AuthContext";
@@ -44,7 +45,7 @@ test("sends manager from / to the manager page", () => {
 
 test("sends cleaner from / to the cleaner page", async () => {
   renderAt("/", cleaner);
-  expect(screen.getByRole("heading", { name: /^omat vuorot$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^tulevat vuorot$/i })).toBeInTheDocument();
   // Wait for the page's data load to finish, so no state update happens after the test
   expect(await screen.findByText(/ei vuoroja/i)).toBeInTheDocument();
 });
@@ -52,7 +53,7 @@ test("sends cleaner from / to the cleaner page", async () => {
 test("cleaner cannot open the manager page", async () => {
   renderAt("/vuorosuunnittelu", cleaner);
   expect(screen.queryByRole("heading", { name: /^vuorosuunnittelu$/i })).not.toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: /^omat vuorot$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^tulevat vuorot$/i })).toBeInTheDocument();
   expect(await screen.findByText(/ei vuoroja/i)).toBeInTheDocument();
 });
 
@@ -67,4 +68,54 @@ test("top bar shows company name and user name but not the role", () => {
   expect(screen.getByText("Maija Johtaja")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /kirjaudu ulos/i })).toBeInTheDocument();
   expect(screen.queryByText(/työnjohtaja$/i)).not.toBeInTheDocument();
+});
+
+describe("menu", () => {
+  const openMenu = () => userEvent.click(screen.getByRole("button", { name: /valikko/i }));
+
+  test("is closed until the menu button is clicked", async () => {
+    renderAt("/vuorot", cleaner);
+    expect(screen.queryByRole("navigation", { name: /päävalikko/i })).not.toBeInTheDocument();
+
+    await openMenu();
+    expect(screen.getByRole("navigation", { name: /päävalikko/i })).toBeInTheDocument();
+  });
+
+  test("shows the cleaner's pages to a cleaner", async () => {
+    renderAt("/vuorot", cleaner);
+    await openMenu();
+
+    expect(screen.getByRole("link", { name: /tulevat vuorot/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /menneet vuorot/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /ilmoita poissaolo/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /vuorosuunnittelu/i })).not.toBeInTheDocument();
+  });
+
+  test("shows only manager pages to a manager", async () => {
+    renderAt("/vuorosuunnittelu", manager);
+    await openMenu();
+
+    expect(screen.getByRole("link", { name: /vuorosuunnittelu/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /ilmoita poissaolo/i })).not.toBeInTheDocument();
+  });
+
+  test("navigates and closes when an item is clicked", async () => {
+    renderAt("/vuorot", cleaner);
+    await openMenu();
+    await userEvent.click(screen.getByRole("link", { name: /ilmoita poissaolo/i }));
+
+    expect(screen.getByRole("heading", { name: /^ilmoita poissaolo$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: /päävalikko/i })).not.toBeInTheDocument();
+  });
+
+  test("closes with Escape and with a click outside", async () => {
+    renderAt("/vuorot", cleaner);
+    await openMenu();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("navigation", { name: /päävalikko/i })).not.toBeInTheDocument();
+
+    await openMenu();
+    await userEvent.click(screen.getByRole("heading", { name: /^tulevat vuorot$/i }));
+    expect(screen.queryByRole("navigation", { name: /päävalikko/i })).not.toBeInTheDocument();
+  });
 });
