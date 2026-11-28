@@ -7,6 +7,7 @@ import { attachUser, requireAuth, requireRole } from "./middleware/auth.js";
 import * as sitesController from "./controllers/sitesController.js";
 import * as shiftsController from "./controllers/shiftsController.js";
 import * as absencesController from "./controllers/absencesController.js";
+import * as demoController from "./controllers/demoController.js";
 
 const app = express();
 
@@ -42,6 +43,12 @@ app.post("/api/shifts/:id/assign", requireRole("manager"), shiftsController.assi
 app.get("/api/absences/mine", requireRole("cleaner"), absencesController.listMyAbsences);
 app.post("/api/absences", requireRole("cleaner"), absencesController.createAbsence);
 app.post("/api/absences/:id/end", requireRole("cleaner"), absencesController.endAbsence);
+
+// Wipes and recreates all sites, shifts and absences, so it is only registered in a demo environment.
+// Without DEMO_MODE=true the route doesn't exist at all (404).
+if (process.env.DEMO_MODE === "true") {
+    app.post("/api/demo/reset", requireRole("manager"), demoController.resetDemo);
+}
 
 // Errors passed with next(err) end up here. Log the details, but don't leak them to the client.
 // Express recognises an error handler by its four parameters, so _next must stay.

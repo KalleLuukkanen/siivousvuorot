@@ -42,10 +42,12 @@ Käynnistyksessä tapahtuu automaattisesti:
 2. Server luo kuvitteellisen demodatan (käyttäjät, kohteet, vuorot ja yksi poissaolo), jos sitä ei vielä ole. Vuorot luodaan suhteessa käynnistyspäivään: eilisestä kuuden päivän päähän.
 3. Server käynnistyy.
 
-Uudelleenkäynnistys ei nollaa dataa. Vuorot saa luotua uudelleen tämän päivän mukaan:
+Uudelleenkäynnistys ei nollaa dataa. Vuorot saa luotua uudelleen tämän päivän mukaan joko työnjohtajan valikosta (**Palauta demodata**) tai komennolla:
 ```bash
 docker compose exec server npm run seed -- --reset
 ```
+
+Palautus-nappi toimii vain, kun `project.env`-tiedostossa on `DEMO_MODE=true`. Muuten palautusreittiä ei ole olemassa. Tuotannossa muuttujaa ei pidä asettaa.
 
 ## Demotunnukset
 

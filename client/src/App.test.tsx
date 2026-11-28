@@ -3,10 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
 import { AuthContext, type AuthContextValue, type User } from "./context/AuthContext";
+import { resetDemoData } from "./api/demo";
+import { reloadPage } from "./utils/reloadPage";
 
 // These tests are about routing; pages that load data get an empty list instead of a real request
 vi.mock("./api/shifts", () => ({ getShifts: vi.fn().mockResolvedValue([]) }));
 vi.mock("./api/absences", () => ({ getMyAbsences: vi.fn().mockResolvedValue([]) }));
+vi.mock("./api/demo", () => ({ resetDemoData: vi.fn() }));
+vi.mock("./utils/reloadPage", () => ({ reloadPage: vi.fn() }));
 
 const manager: User = { id: "1", name: "Maija Johtaja", email: "maija@example.com", role: "manager" };
 const cleaner: User = { id: "2", name: "Sami Siivooja", email: "sami@example.com", role: "cleaner" };
@@ -128,5 +132,53 @@ describe("menu", () => {
     await openMenu();
     await userEvent.click(screen.getByRole("heading", { name: /^tulevat vuorot$/i }));
     expect(screen.queryByRole("navigation", { name: /päävalikko/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("Palauta demodata", () => {
+  const openMenu = () => userEvent.click(screen.getByRole("button", { name: /valikko/i }));
+  const resetButton = () => screen.getByRole("button", { name: /palauta demodata/i });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(resetDemoData).mockReset();
+    vi.mocked(reloadPage).mockReset();
+  });
+
+  test("is in the manager's menu only", async () => {
+    renderAt("/vuorot", cleaner);
+    await openMenu();
+    expect(screen.queryByRole("button", { name: /palauta demodata/i })).not.toBeInTheDocument();
+  });
+
+  test("does nothing if the manager cancels", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderAt("/vuorosuunnittelu", manager);
+    await openMenu();
+    await userEvent.click(resetButton());
+
+    expect(resetDemoData).not.toHaveBeenCalled();
+  });
+
+  test("resets and reloads after confirming", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(resetDemoData).mockResolvedValue({ ok: true });
+    renderAt("/vuorosuunnittelu", manager);
+    await openMenu();
+    await userEvent.click(resetButton());
+
+    expect(resetDemoData).toHaveBeenCalledTimes(1);
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  test("shows an error if the reset fails", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(resetDemoData).mockRejectedValue(new Error("500"));
+    renderAt("/vuorosuunnittelu", manager);
+    await openMenu();
+    await userEvent.click(resetButton());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/palautus epäonnistui/i);
+    expect(reloadPage).not.toHaveBeenCalled();
   });
 });

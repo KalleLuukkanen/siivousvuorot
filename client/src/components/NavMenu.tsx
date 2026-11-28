@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, type Role } from "../context/AuthContext";
+import DemoResetButton from "./DemoResetButton";
 
 type MenuItem = { to: string; label: string; icon: LucideIcon };
 
@@ -89,6 +90,8 @@ export default function NavMenu() {
               {label}
             </NavLink>
           ))}
+          {/* Demo maintenance, kept apart from the real features */}
+          {user.role === "manager" && <DemoResetButton />}
         </nav>
       )}
     </div>
