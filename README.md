@@ -1,0 +1,102 @@
+# Siivousvuorot
+
+Sovellus siivousvuorojen hallintaan.
+
+**Teknologiat:** React + Vite + TypeScript + Tailwind (client), Express + TypeScript (server), PostgreSQL + Flyway (tietokanta), Better Auth (kirjautuminen). Kaikki pyörii Dockerissa.
+
+## Vaatimukset
+
+- [Docker](https://docs.docker.com/get-docker/) ja Docker Compose
+- Node.js 22+ (vain jos ajat testejä tai asennat paketteja koneella Dockerin ulkopuolella)
+
+## Asennus
+
+1. Kloonaa repo:
+   ```bash
+   git clone https://github.com/KalleLuukkanen/siivousvuorot.git
+   cd siivousvuorot
+   ```
+
+2. Tee ympäristömuuttujatiedosto mallista:
+   ```bash
+   cp project.env.example project.env
+   ```
+
+3. Generoi salainen avain ja liitä se `project.env`-tiedoston `BETTER_AUTH_SECRET`-kohtaan:
+   ```bash
+   openssl rand -base64 32
+   ```
+
+4. Käynnistä kaikki:
+   ```bash
+   docker compose up --build
+   ```
+
+Sovellus aukeaa osoitteessa:
+
+- Client: http://localhost:5173
+- API: http://localhost:8000
+
+Käynnistyksessä Flyway ajaa tietokantamigraatiot automaattisesti. Server käynnistyy vasta kun ne on ajettu.
+
+## Rakenne
+
+```
+.
+├── compose.yaml             # Docker-palvelut: client, server, database, database-migrations
+├── project.env.example      # Malli ympäristömuuttujille (oikea project.env ei ole gitissä)
+├── database-migrations/     # Flyway-migraatiot (V1__..., V2__..., ...)
+├── client/                  # React-frontend
+│   └── src/utils/auth.ts    # Better Auth -client
+└── server/                  # Express-backend
+    ├── server.ts            # Käynnistys
+    ├── app.ts               # Reitit ja middlewaret
+    └── auth.ts              # Better Auth -konfiguraatio
+```
+
+## Kehitys
+
+Koodimuutokset päivittyvät ilman uudelleenkäynnistystä: clientin `src/` ja koko `server/` on liitetty kontteihin.
+
+Jos lisäät npm-paketin, asenna se ensin koneella ja rakenna kontti uudelleen:
+```bash
+cd client        # tai server
+npm install <paketti>
+cd ..
+docker compose up --build
+```
+
+Kaikki `/api/*`-reitit vaativat kirjautumisen, paitsi `/api/auth/*`. Kirjautuneen käyttäjän id löytyy reitin käsittelijästä muuttujasta `(req as any).userId`.
+
+### Tietokantamuutokset
+
+Lisää uusi tiedosto `database-migrations/`-kansioon seuraavalla versionumerolla, esim. `V2__add_tasks.sql`. Älä muokkaa migraatioita, jotka on jo ajettu.
+
+## Testit
+
+```bash
+cd client
+npm install
+npm test
+```
+
+## Hyödyllisiä komentoja
+
+```bash
+# Avaa psql tietokantaan
+docker exec -it siivousvuorot_database psql -U username database
+
+# Tarkista, vastaako tietokannan skeema Better Authin odotuksia (esim. päivityksen jälkeen)
+docker compose exec server npx auth@latest generate
+
+# Pysäytä kontit
+docker compose down
+
+# Pysäytä ja tyhjennä tietokanta kokonaan
+docker compose down -v
+```
+
+## Ongelmatilanteita
+
+- **`failed to execute bake` buildissa:** aja `DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0 docker compose up --build` tai ota Docker Desktopin asetuksista pois "Use Compose Bake for building".
+- **Server kaatuu virheeseen `SchemaMismatchError`:** tietokannan skeema ei vastaa asennettua Better Auth -versiota. Aja `docker compose exec server npx auth@latest generate`, katso mitä se ehdottaa, ja kirjoita muutos uudeksi migraatioksi.
