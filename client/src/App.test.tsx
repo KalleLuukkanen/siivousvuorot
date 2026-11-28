@@ -3,6 +3,9 @@ import { MemoryRouter } from "react-router-dom";
 import App from "./App";
 import { AuthContext, type AuthContextValue, type User } from "./context/AuthContext";
 
+// These tests are about routing; pages that load data get an empty list instead of a real request
+vi.mock("./api/shifts", () => ({ getShifts: vi.fn().mockResolvedValue([]) }));
+
 const manager: User = { id: "1", name: "Maija Johtaja", email: "maija@example.com", role: "manager" };
 const cleaner: User = { id: "2", name: "Sami Siivooja", email: "sami@example.com", role: "cleaner" };
 
@@ -39,15 +42,18 @@ test("sends manager from / to the manager page", () => {
   expect(screen.getByRole("heading", { name: /^vuorosuunnittelu$/i })).toBeInTheDocument();
 });
 
-test("sends cleaner from / to the cleaner page", () => {
+test("sends cleaner from / to the cleaner page", async () => {
   renderAt("/", cleaner);
   expect(screen.getByRole("heading", { name: /^omat vuorot$/i })).toBeInTheDocument();
+  // Wait for the page's data load to finish, so no state update happens after the test
+  expect(await screen.findByText(/ei vuoroja/i)).toBeInTheDocument();
 });
 
-test("cleaner cannot open the manager page", () => {
+test("cleaner cannot open the manager page", async () => {
   renderAt("/vuorosuunnittelu", cleaner);
   expect(screen.queryByRole("heading", { name: /^vuorosuunnittelu$/i })).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: /^omat vuorot$/i })).toBeInTheDocument();
+  expect(await screen.findByText(/ei vuoroja/i)).toBeInTheDocument();
 });
 
 test("logged-in user visiting /login goes to their own page", () => {
