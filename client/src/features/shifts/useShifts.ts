@@ -9,15 +9,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Past: the last PAST_DAYS until now.
 // Upcoming: also starts PAST_DAYS back, so ended shifts that were never marked done are included,
 // and ends UPCOMING_DAYS from today 00:00 (browser time).
+// Needs cover: from now (ended shifts can't be covered any more) to the same end as upcoming.
 function periodFor(scope: ShiftScope) {
   const now = new Date();
-  const from = new Date(now.getTime() - PAST_DAYS * DAY_MS);
-  if (scope === "past") {
-    return { from, to: now };
-  }
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
-  return { from, to: new Date(today.getTime() + UPCOMING_DAYS * DAY_MS) };
+  const upcomingEnd = new Date(today.getTime() + UPCOMING_DAYS * DAY_MS);
+
+  if (scope === "past") return { from: new Date(now.getTime() - PAST_DAYS * DAY_MS), to: now };
+  if (scope === "needs-cover") return { from: now, to: upcomingEnd };
+  return { from: new Date(now.getTime() - PAST_DAYS * DAY_MS), to: upcomingEnd };
 }
 
 // Loads the logged-in user's shifts for one scope. setShifts lets the page update the list after a change.

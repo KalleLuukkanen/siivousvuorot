@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Shift } from "../../api/shifts";
 import Loading from "../../components/Loading";
 import { formatDay, groupByDay } from "../../utils/dates";
@@ -9,10 +10,12 @@ type Props = {
   error: string | null;
   emptyText: string;
   onComplete?: (shift: Shift) => Promise<void>;
+  // Custom card for each shift; the cleaner's ShiftCard by default
+  renderShift?: (shift: Shift) => ReactNode;
 };
 
 // Shifts grouped under day headings, in the order the server returned them
-export default function ShiftDayList({ shifts, now, error, emptyText, onComplete }: Props) {
+export default function ShiftDayList({ shifts, now, error, emptyText, onComplete, renderShift }: Props) {
   if (error) {
     return (
       <p role="alert" className="text-red-300">
@@ -32,9 +35,13 @@ export default function ShiftDayList({ shifts, now, error, emptyText, onComplete
             {formatDay(new Date(dayShifts[0].startsAt))}
           </h3>
           <div className="space-y-3">
-            {dayShifts.map((shift) => (
-              <ShiftCard key={shift.id} shift={shift} now={now} onComplete={onComplete} />
-            ))}
+            {dayShifts.map((shift) =>
+              renderShift ? (
+                <div key={shift.id}>{renderShift(shift)}</div>
+              ) : (
+                <ShiftCard key={shift.id} shift={shift} now={now} onComplete={onComplete} />
+              ),
+            )}
           </div>
         </div>
       ))}

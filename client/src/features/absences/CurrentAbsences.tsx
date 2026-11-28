@@ -2,8 +2,7 @@ import { useState } from "react";
 import { CalendarX } from "lucide-react";
 import { endAbsence, type Absence } from "../../api/absences";
 import { formatDateKey } from "../../utils/dates";
-
-const REASON_LABELS: Record<Absence["reason"], string> = { sick: "Sairaus", other: "Muu syy" };
+import { ABSENCE_REASON_LABELS } from "./absenceLabels";
 
 function formatPeriod({ startDate, endDate }: Absence) {
   if (!endDate) return `${formatDateKey(startDate)} alkaen, toistaiseksi`;
@@ -45,7 +44,7 @@ function AbsenceItem({ absence, onChanged }: { absence: Absence; onChanged: () =
     <article className="rounded-lg border border-line bg-card p-4">
       <p className="flex items-center gap-2 font-semibold">
         <CalendarX size={18} aria-hidden="true" className="text-amber-300" />
-        {REASON_LABELS[absence.reason]}
+        {ABSENCE_REASON_LABELS[absence.reason]}
       </p>
       <p className="mt-1 text-sm text-muted">{formatPeriod(absence)}</p>
 

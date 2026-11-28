@@ -10,20 +10,16 @@ export type Shift = {
     cleaner: { id: string; name: string } | null;
     // Derived, not stored: not completed, and no cleaner assigned or the cleaner is absent during the shift
     needsCover: boolean;
+    // Category of the cleaner's absence overlapping the shift, if any (never free text)
+    absenceReason: "sick" | "other" | null;
 };
 
-export const SHIFT_SCOPES = ["upcoming", "past"] as const;
-// upcoming = still the cleaner's to-do: not completed, including ended ones that were never marked done
-//            (except shifts during the cleaner's absence). Oldest first, so overdue ones come on top.
-// past     = completed, or ended while the cleaner was absent. Latest first.
+export const SHIFT_SCOPES = ["upcoming", "past", "needs-cover"] as const;
+// upcoming    = still the cleaner's to-do: not completed, including ended ones that were never marked done
+//               (except shifts during the cleaner's absence). Oldest first, so overdue ones come on top.
+// past        = completed, or ended while the cleaner was absent. Latest first.
+// needs-cover = needs a (new) cleaner and hasn't ended yet, i.e. the manager can still act. Soonest first.
 export type ShiftScope = (typeof SHIFT_SCOPES)[number];
-
-// "The shift's cleaner has an absence overlapping the shift". Fixed SQL, reused in several places below.
-const cleanerIsAbsent = sql`EXISTS (
-    SELECT 1 FROM absence a
-    WHERE a.user_id = s.cleaner_id
-      AND tstzrange(a.starts_at, a.ends_at) && tstzrange(s.starts_at, s.ends_at)
-)`;
 
 type FindShiftsFilter = {
     from: Date;
@@ -34,13 +30,18 @@ type FindShiftsFilter = {
     scope?: ShiftScope;
 };
 
+// Fixed SQL reused below. "abs" is the cleaner's absence overlapping the shift (from the LATERAL join).
+const cleanerIsAbsent = sql`abs.reason IS NOT NULL`;
+const needsCover = sql`(s.completed_at IS NULL AND (s.cleaner_id IS NULL OR ${cleanerIsAbsent}))`;
+
 // Returns shifts that overlap the period [from, to)
 export async function findShifts({ from, to, cleanerId, scope }: FindShiftsFilter) {
+    // Fragments are fixed SQL chosen here, never text from the request
     const scopeFilter =
         scope === "upcoming" ? sql`AND s.completed_at IS NULL AND (s.ends_at > now() OR NOT ${cleanerIsAbsent})`
         : scope === "past" ? sql`AND (s.completed_at IS NOT NULL OR (s.ends_at <= now() AND ${cleanerIsAbsent}))`
+        : scope === "needs-cover" ? sql`AND ${needsCover} AND s.ends_at > now()`
         : sql``;
-    // Fragments are fixed SQL chosen here, never text from the request
     const order = scope === "past" ? sql`s.starts_at DESC` : sql`s.starts_at`;
 
     return sql<Shift[]>`
@@ -57,13 +58,21 @@ export async function findShifts({ from, to, cleanerId, scope }: FindShiftsFilte
                  ELSE json_build_object('id', u.id, 'name', u.name)
             END AS cleaner,
             -- A completed shift never needs cover, even if an absence reported later overlaps it
-            (
-                s.completed_at IS NULL
-                AND (s.cleaner_id IS NULL OR ${cleanerIsAbsent})
-            ) AS "needsCover"
+            ${needsCover} AS "needsCover",
+            abs.reason AS "absenceReason"
         FROM shift s
         JOIN site ON site.id = s.site_id
         LEFT JOIN app_user u ON u.id = s.cleaner_id
+        -- LATERAL: the subquery runs per shift row and may use its columns (s.cleaner_id, s.starts_at...).
+        -- LEFT JOIN ... ON true keeps shifts with no absence (abs.* is then NULL).
+        LEFT JOIN LATERAL (
+            SELECT a.reason
+            FROM absence a
+            WHERE a.user_id = s.cleaner_id
+              AND tstzrange(a.starts_at, a.ends_at) && tstzrange(s.starts_at, s.ends_at)
+            -- Two back-to-back absences could both touch one shift; one row is enough
+            LIMIT 1
+        ) abs ON true
         WHERE s.starts_at < ${to}
           AND s.ends_at > ${from}
           ${cleanerId ? sql`AND s.cleaner_id = ${cleanerId}` : sql``}

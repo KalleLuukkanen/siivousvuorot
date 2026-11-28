@@ -2,11 +2,9 @@ import { useState, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { createAbsence, type AbsenceReason } from "../../api/absences";
 import { todayKey } from "../../utils/dates";
+import { ABSENCE_REASON_LABELS } from "./absenceLabels";
 
-const REASONS: { value: AbsenceReason; label: string }[] = [
-  { value: "sick", label: "Sairaus" },
-  { value: "other", label: "Muu syy" },
-];
+const REASONS: AbsenceReason[] = ["sick", "other"];
 
 const inputClass = "mt-1 block w-full rounded border border-line bg-page px-3 py-2 sm:w-56";
 
@@ -43,7 +41,7 @@ export default function AbsenceForm({ onCreated }: { onCreated: () => void }) {
       <fieldset>
         <legend className="text-sm font-medium">Syy</legend>
         <div className="mt-2 flex gap-6">
-          {REASONS.map(({ value, label }) => (
+          {REASONS.map((value) => (
             <label key={value} className="flex items-center gap-2">
               <input
                 type="radio"
@@ -53,7 +51,7 @@ export default function AbsenceForm({ onCreated }: { onCreated: () => void }) {
                 onChange={() => setReason(value)}
                 className="accent-accent"
               />
-              {label}
+              {ABSENCE_REASON_LABELS[value]}
             </label>
           ))}
         </div>

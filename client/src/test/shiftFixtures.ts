@@ -15,6 +15,7 @@ export const shift = (overrides: Partial<Shift> = {}): Shift => ({
   site,
   cleaner,
   needsCover: false,
+  absenceReason: null,
   ...overrides,
 });
 

@@ -39,9 +39,11 @@ test("redirects signed-out user from a protected page to login", () => {
   expect(screen.getByRole("heading", { name: /kirjaudu sisään/i })).toBeInTheDocument();
 });
 
-test("sends manager from / to the actions page", () => {
+test("sends manager from / to the actions page", async () => {
   renderAt("/", manager);
   expect(screen.getByRole("heading", { name: /^vaatii toimenpiteitä$/i })).toBeInTheDocument();
+  // Wait for the page's data load to finish, so no state update happens after the test
+  expect(await screen.findByText(/ei toimenpiteitä/i)).toBeInTheDocument();
 });
 
 test("sends cleaner from / to the cleaner page", async () => {
@@ -60,13 +62,15 @@ test.each(["/toimenpiteet", "/vuorosuunnittelu", "/tyontekijat", "/kohteet"])(
   },
 );
 
-test("logged-in user visiting /login goes to their own page", () => {
+test("logged-in user visiting /login goes to their own page", async () => {
   renderAt("/login", manager);
   expect(screen.getByRole("heading", { name: /^vaatii toimenpiteitä$/i })).toBeInTheDocument();
+  expect(await screen.findByText(/ei toimenpiteitä/i)).toBeInTheDocument();
 });
 
-test("top bar shows company name and user name but not the role", () => {
+test("top bar shows company name and user name but not the role", async () => {
   renderAt("/", manager);
+  await screen.findByText(/ei toimenpiteitä/i);
   expect(screen.getByRole("link", { name: /siivousyritys oy/i })).toBeInTheDocument();
   expect(screen.getByText("Maija Johtaja")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /kirjaudu ulos/i })).toBeInTheDocument();
