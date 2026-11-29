@@ -1,5 +1,6 @@
 // Shared fetch helper for the app's own API.
-// credentials: "include" sends the session cookie to the API on another port (5173 -> 8000).
+// Paths are relative ("/api/..."): the API is on the same address as the page, behind Vite's
+// proxy in development and the host's rewrite in production, so the session cookie goes along.
 
 export class ApiError extends Error {
   status: number;
@@ -14,9 +15,8 @@ export class ApiError extends Error {
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+  const res = await fetch(path, {
     ...init,
-    credentials: "include",
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
 

@@ -8,8 +8,9 @@ const dialect = new PostgresJSDialect({
 });
 
 export const auth = betterAuth({
+    // The address users open in the browser. Better Auth trusts requests from this origin
+    // only, so no separate trustedOrigins list is needed.
     baseURL: process.env.BETTER_AUTH_URL,
-    trustedOrigins: ["http://localhost:5173"],
     database: {
         dialect: dialect,
         type: "postgres",

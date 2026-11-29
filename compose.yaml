@@ -4,6 +4,9 @@ services:
     restart: unless-stopped
     volumes:
       - ./client/src:/app/src
+    environment:
+      # Vite forwards /api here (vite.config.ts)
+      API_PROXY_TARGET: http://server:8000
     ports:
       - 5173:5173
     depends_on:

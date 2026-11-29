@@ -34,8 +34,8 @@ Sovellus siivousvuorojen hallintaan.
 
 Sovellus aukeaa osoitteessa:
 
-- Client: http://localhost:5173
-- API: http://localhost:8000
+- Sovellus: http://localhost:5173
+- API suoraan: http://localhost:8000 (selain käyttää sitä osoitteen http://localhost:5173/api kautta: Vite välittää `/api`-pyynnöt palvelimelle, joten client ja API ovat samassa originissa eikä CORSia tarvita)
 
 Käynnistyksessä tapahtuu automaattisesti:
 1. Flyway ajaa tietokantamigraatiot.

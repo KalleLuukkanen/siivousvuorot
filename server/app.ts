@@ -1,5 +1,4 @@
 import express, { type Request, type Response, type NextFunction } from "express";
-import cors from "cors";
 import morgan from "morgan";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./auth.js";
@@ -12,10 +11,8 @@ import * as employeesController from "./controllers/employeesController.js";
 
 const app = express();
 
-app.use(cors({
-    origin: "http://localhost:5173",
-    credentials: true,
-}));
+// No CORS: the browser reaches the API through the client's address (Vite proxy / host rewrite),
+// so every request is same-origin
 app.use(morgan("dev"));
 
 // Auth route must come before express.json() — Better Auth reads the raw body itself
