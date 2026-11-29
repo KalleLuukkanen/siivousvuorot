@@ -97,6 +97,14 @@ Kaikki `/api/*`-reitit vaativat kirjautumisen, paitsi `/api/auth/*`. Kirjautunut
 
 Lisää uusi tiedosto `database-migrations/`-kansioon seuraavalla versionumerolla, esim. `V2__add_tasks.sql`. Älä muokkaa migraatioita, jotka on jo ajettu.
 
+Julkaistun demon tietokantaan (Neon) migraatiot ajetaan käsin ennen uuden palvelinversion julkaisua. Yhteystiedot ovat `neon.env`-tiedostossa (mallina `neon.env.example`, ei gitissä):
+```bash
+docker run --rm --env-file neon.env -v ./database-migrations:/flyway/db/migration \
+  flyway/flyway:11.10 -locations=filesystem:/flyway/db/migration info     # tilanne, ei muuta mitään
+docker run --rm --env-file neon.env -v ./database-migrations:/flyway/db/migration \
+  flyway/flyway:11.10 -locations=filesystem:/flyway/db/migration migrate  # ajaa uudet migraatiot
+```
+
 ## Testit
 
 ```bash
