@@ -13,7 +13,10 @@ services:
       - server
 
   server:
-    build: server
+    build:
+      context: server
+      # The Dockerfile's last stage is production; development uses the dev stage
+      target: dev
     restart: unless-stopped
     volumes:
       - ./server:/app

@@ -1,0 +1,5 @@
+{
+  // Production build: like tsconfig.json, but tests are not compiled into dist
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "dist", "**/*.test.ts"]
+}
