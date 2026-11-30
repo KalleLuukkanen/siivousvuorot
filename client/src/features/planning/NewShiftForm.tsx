@@ -85,7 +85,7 @@ export default function NewShiftForm({ onCreated, onCancel }: Props) {
     <form
       onSubmit={handleSubmit}
       aria-label="Uusi vuoro"
-      className="mb-6 max-w-lg space-y-4 rounded-lg border border-line bg-card p-5"
+      className="space-y-4"
     >
       <label className="block text-sm font-medium">
         Kohde

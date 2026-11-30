@@ -2,7 +2,8 @@ import { useState } from "react";
 import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Shift } from "../api/shifts";
 import Loading from "../components/Loading";
-import NewShiftForm, { type CreatedShifts } from "../features/planning/NewShiftForm";
+import NewShiftDialog from "../features/planning/NewShiftDialog";
+import type { CreatedShifts } from "../features/planning/NewShiftForm";
 import PlanningShiftRow from "../features/planning/PlanningShiftRow";
 import { useWeekShifts } from "../features/planning/useWeekShifts";
 import { addDays, dayKey, formatDateKey, groupByDay, isoWeekNumber, mondayOf, todayKey } from "../utils/dates";
@@ -35,19 +36,18 @@ export default function ShiftPlanningPage() {
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">Vuorosuunnittelu</h2>
-        {!isCreating && (
-          <button
-            onClick={() => {
-              setIsCreating(true);
-              setNotice(null);
-            }}
-            className="flex items-center gap-1.5 rounded bg-accent px-3 py-1.5 text-sm font-medium text-page hover:bg-sky-300"
-          >
-            <CalendarPlus size={16} aria-hidden="true" /> Uusi vuoro
-          </button>
-        )}
+        {/* Always visible: the dialog returns focus here when it closes */}
+        <button
+          onClick={() => {
+            setIsCreating(true);
+            setNotice(null);
+          }}
+          className="flex items-center gap-1.5 rounded bg-accent px-3 py-1.5 text-sm font-medium text-page hover:bg-sky-300"
+        >
+          <CalendarPlus size={16} aria-hidden="true" /> Uusi vuoro
+        </button>
       </div>
-      {isCreating && <NewShiftForm onCreated={handleCreated} onCancel={() => setIsCreating(false)} />}
+      <NewShiftDialog open={isCreating} onClose={() => setIsCreating(false)} onCreated={handleCreated} />
       {notice && (
         <p role="status" className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm">
           {notice}

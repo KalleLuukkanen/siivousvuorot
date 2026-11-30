@@ -139,6 +139,17 @@ describe("creating shifts", () => {
     expect(mockGetShifts).toHaveBeenCalledTimes(2);
   });
 
+  test("opens the form in a dialog, and Peruuta closes it", async () => {
+    render(<ShiftPlanningPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /uusi vuoro/i }));
+    const dialog = await screen.findByRole("dialog", { name: "Uusi vuoro" });
+    expect(within(dialog).getByRole("form", { name: "Uusi vuoro" })).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Peruuta" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+  });
+
   test("repeat suggests the first day's weekday and four weeks, and sends the chosen days", async () => {
     mockCreateShifts.mockResolvedValue({ ids: [10, 11, 12, 13, 14, 15, 16, 17] });
     const form = await openAndFill();
