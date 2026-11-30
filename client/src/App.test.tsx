@@ -5,6 +5,8 @@ import App from "./App";
 import { AuthContext, type AuthContextValue, type User } from "./context/AuthContext";
 import { resetDemoData } from "./api/demo";
 import { reloadPage } from "./utils/reloadPage";
+import { getShifts } from "./api/shifts";
+import { shift } from "./test/shiftFixtures";
 
 // These tests are about routing; pages that load data get an empty list instead of a real request
 vi.mock("./api/shifts", () => ({ getShifts: vi.fn().mockResolvedValue([]) }));
@@ -43,11 +45,21 @@ test("redirects signed-out user from a protected page to login", () => {
   expect(screen.getByRole("heading", { name: /kirjaudu sisään/i })).toBeInTheDocument();
 });
 
-test("sends manager from / to the actions page", async () => {
+test("sends manager from / to the actions page when a shift needs cover", async () => {
+  // Once for the home page's check, once for the actions page. "Once" keeps other tests' empty list.
+  const openShift = shift({ cleaner: null, needsCover: true });
+  vi.mocked(getShifts).mockResolvedValueOnce([openShift]).mockResolvedValueOnce([openShift]);
   renderAt("/", manager);
-  expect(screen.getByRole("heading", { name: /^vaatii toimenpiteitä$/i })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /^vaatii toimenpiteitä$/i })).toBeInTheDocument();
   // Wait for the page's data load to finish, so no state update happens after the test
-  expect(await screen.findByText(/ei toimenpiteitä/i)).toBeInTheDocument();
+  expect(await screen.findByText(/toimisto kuusikko/i)).toBeInTheDocument();
+});
+
+test("sends manager from / to shift planning when nothing needs cover", async () => {
+  renderAt("/", manager);
+  expect(await screen.findByRole("heading", { name: /^vuorosuunnittelu$/i })).toBeInTheDocument();
+  // Wait for the page's data load to finish, so no state update happens after the test
+  expect(await screen.findAllByText(/ei vuoroja/i)).not.toHaveLength(0);
 });
 
 test("sends cleaner from / to the cleaner page", async () => {
@@ -68,13 +80,14 @@ test.each(["/toimenpiteet", "/vuorosuunnittelu", "/tyontekijat", "/kohteet"])(
 
 test("logged-in user visiting /login goes to their own page", async () => {
   renderAt("/login", manager);
-  expect(screen.getByRole("heading", { name: /^vaatii toimenpiteitä$/i })).toBeInTheDocument();
-  expect(await screen.findByText(/ei toimenpiteitä/i)).toBeInTheDocument();
+  // Nothing needs cover in these tests, so the manager's home is shift planning
+  expect(await screen.findByRole("heading", { name: /^vuorosuunnittelu$/i })).toBeInTheDocument();
+  expect(await screen.findAllByText(/ei vuoroja/i)).not.toHaveLength(0);
 });
 
 test("top bar shows company name and user name but not the role", async () => {
   renderAt("/", manager);
-  await screen.findByText(/ei toimenpiteitä/i);
+  await screen.findAllByText(/ei vuoroja/i);
   expect(screen.getByRole("link", { name: /siivousyritys oy/i })).toBeInTheDocument();
   expect(screen.getByText("Maija Johtaja")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /kirjaudu ulos/i })).toBeInTheDocument();
