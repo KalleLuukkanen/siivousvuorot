@@ -105,6 +105,37 @@ docker run --rm --env-file neon.env -v ./database-migrations:/flyway/db/migratio
   flyway/flyway:11.10 -locations=filesystem:/flyway/db/migration migrate  # ajaa uudet migraatiot
 ```
 
+## Julkaisu
+
+Demo: https://siivousvuorot-eosin.vercel.app (tunnukset yllä). Kaikki palvelut ovat ilmaisia, ja ne sijaitsevat Frankfurtissa.
+
+```
+selain ──► Vercel (client, staattiset tiedostot)
+             │  /api/* välitetään palvelimelta palvelimelle
+             ▼
+           Render (server, Docker-image) ──► Neon (PostgreSQL)
+```
+
+- **Vercel** rakentaa `client/`-kansion (`npm run build`) ja tarjoilee tiedostot. [client/vercel.json](client/vercel.json) sisältää kaksi sääntöä:
+  1. `/api/*` välitetään Renderiin. Tämä toimii kuten Viten proxy kehityksessä: selaimelle client ja API ovat samassa originissa, joten CORSia ei tarvita ja kirjautumiskeksi on ensimmäisen osapuolen keksi.
+  2. Kaikki muut polut palauttavat `index.html`:n, jotta React Routerin sivut (esim. `/vuorot`) toimivat myös sivun päivityksen jälkeen. Olemassa olevat tiedostot (`/assets/...`) tarjoillaan ennen tätä sääntöä.
+- **Render** rakentaa `server/Dockerfile`-tiedoston viimeisen stagen (`production`). Käynnistyksessä ajetaan ensin seed, joka luo vain puuttuvan demodatan, ja sitten palvelin. Terveystarkistus: `/api/auth/ok`. Ilmainen palvelu nukahtaa 15 minuutin käyttämättömyyden jälkeen, joten ensimmäinen pyyntö voi kestää noin minuutin.
+- **Neon** on tietokanta. Sen migraatiot ajetaan käsin (ks. [Tietokantamuutokset](#tietokantamuutokset)).
+
+Renderin ympäristömuuttujat (arvot ovat vain Renderin dashboardissa):
+
+| Muuttuja | Sisältö |
+|---|---|
+| `DATABASE_URL` | Neonin yhteysosoite, `?sslmode=require` |
+| `BETTER_AUTH_SECRET` | Oma, satunnainen salaisuus (ei sama kuin kehityksessä) |
+| `BETTER_AUTH_URL` | Vercelin osoite. Better Auth hyväksyy kirjautumispyynnöt vain tästä originista. |
+
+`DEMO_MODE` ei ole päällä, joten julkisessa demossa ei ole palautusreittiä.
+
+**Uuden version julkaisu:**
+1. Jos mukana on uusia migraatioita, aja ne ensin Neoniin.
+2. `git push` main-haaraan. Vercel ja Render rakentavat ja julkaisevat automaattisesti.
+
 ## Testit
 
 ```bash
