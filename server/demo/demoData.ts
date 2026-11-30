@@ -144,3 +144,19 @@ export async function seedDemoDataIfEmpty() {
     }
     await resetDemoData();
 }
+
+// Used on container start in a demo environment (DEMO_MODE=true). A reviewer may open the demo
+// weeks later, when every shift is in the past. If no shift starts within the next 48 hours, the
+// data is stale (or missing) and is recreated relative to today. Fresh data is kept, so a reviewer's
+// changes survive Render's free-tier sleep and restart.
+export async function refreshDemoDataIfStale() {
+    const [{ upcoming }] = await sql`
+        SELECT count(*)::int AS upcoming FROM shift
+        WHERE starts_at BETWEEN now() AND now() + interval '48 hours'`;
+    if (upcoming > 0) {
+        console.log("skip    demo sites/shifts (upcoming shifts exist)");
+        return;
+    }
+    console.log("Demo data is stale or missing, recreating it.");
+    await resetDemoData();
+}

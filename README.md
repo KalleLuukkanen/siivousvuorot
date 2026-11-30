@@ -47,7 +47,9 @@ Uudelleenkäynnistys ei nollaa dataa. Vuorot saa luotua uudelleen tämän päiv�
 docker compose exec server npm run seed -- --reset
 ```
 
-Palautus-nappi toimii vain, kun `project.env`-tiedostossa on `DEMO_MODE=true`. Muuten palautusreittiä ei ole olemassa. Tuotannossa muuttujaa ei pidä asettaa.
+Palautus-nappi toimii vain, kun `project.env`-tiedostossa on `DEMO_MODE=true`. Muuten palautusreittiä ei ole olemassa. Oikeassa tuotannossa muuttujaa ei pidä asettaa.
+
+Kun `DEMO_MODE=true`, käynnistys tarkistaa myös, onko data vanhentunut. Jos yksikään vuoro ei ala seuraavan 48 tunnin aikana, demodata palautetaan automaattisesti tämän päivän mukaan. Tuoretta dataa ei kosketa.
 
 ## Demotunnukset
 
@@ -130,7 +132,7 @@ Renderin ympäristömuuttujat (arvot ovat vain Renderin dashboardissa):
 | `BETTER_AUTH_SECRET` | Oma, satunnainen salaisuus (ei sama kuin kehityksessä) |
 | `BETTER_AUTH_URL` | Vercelin osoite. Better Auth hyväksyy kirjautumispyynnöt vain tästä originista. |
 
-`DEMO_MODE` ei ole päällä, joten julkisessa demossa ei ole palautusreittiä.
+Lisäksi `DEMO_MODE=true`, koska demon voi avata milloin tahansa. Arvioija voi palauttaa datan työnjohtajan valikosta, ja vanhentunut data päivittyy automaattisesti, kun Render herää unesta ja käynnistää palvelimen.
 
 **Uuden version julkaisu:**
 1. Jos mukana on uusia migraatioita, aja ne ensin Neoniin.
