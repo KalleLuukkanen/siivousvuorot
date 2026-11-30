@@ -161,6 +161,16 @@ export async function assignSubstitute(req: Request, res: Response, next: NextFu
 const isTimeString = (value: unknown): value is string =>
     typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
+// Checks the day and times, shared by creating and editing. Returns an error message, or null if valid.
+function validateShiftTime(date: unknown, startTime: unknown, endTime: unknown): string | null {
+    if (!isDateString(date)) return "date must be a date (YYYY-MM-DD)";
+    // Planning is for the future; past shifts would change history
+    if (date < todayInFinland()) return "date can't be in the past";
+    if (!isTimeString(startTime) || !isTimeString(endTime)) return "startTime and endTime must be times (HH:MM)";
+    if (startTime === endTime) return "endTime must differ from startTime";
+    return null;
+}
+
 // Validates the optional repeat. Returns the repeat (or null for none), or an error message.
 function parseRepeat(value: unknown, startDate: string): { repeat: Repeat | null } | { error: string } {
     if (value === undefined || value === null) return { repeat: null };
@@ -200,18 +210,9 @@ export async function createShifts(req: Request, res: Response, next: NextFuncti
     if (cleanerId !== null && (typeof cleanerId !== "string" || cleanerId === "")) {
         return res.status(400).json({ message: "cleanerId must be a user id or null" });
     }
-    if (!isDateString(date)) {
-        return res.status(400).json({ message: "date must be a date (YYYY-MM-DD)" });
-    }
-    // Planning is for the future; past shifts would change history
-    if (date < todayInFinland()) {
-        return res.status(400).json({ message: "date can't be in the past" });
-    }
-    if (!isTimeString(startTime) || !isTimeString(endTime)) {
-        return res.status(400).json({ message: "startTime and endTime must be times (HH:MM)" });
-    }
-    if (startTime === endTime) {
-        return res.status(400).json({ message: "endTime must differ from startTime" });
+    const timeError = validateShiftTime(date, startTime, endTime);
+    if (timeError) {
+        return res.status(400).json({ message: timeError });
     }
     const parsed = parseRepeat(repeatBody, date);
     if ("error" in parsed) {
@@ -248,6 +249,59 @@ export async function createShifts(req: Request, res: Response, next: NextFuncti
         // A shift was added for the cleaner between the check and the insert
         if (code === EXCLUSION_VIOLATION) {
             return res.status(409).json({ message: "Cleaner already has overlapping shifts", conflictDates: [] });
+        }
+        next(err);
+    }
+}
+
+// PUT /api/shifts/:id  { cleanerId: string | null, date: "YYYY-MM-DD", startTime: "HH:MM", endTime: "HH:MM" }
+// (manager only) Changes one shift's cleaner and time; the site stays. PUT because the form always
+// sends every editable field. Only shifts that haven't started can be changed: the rest is history.
+export async function updateShift(req: Request, res: Response, next: NextFunction) {
+    const id = parseShiftId(req.params.id);
+    if (id === null) {
+        return res.status(400).json({ message: "Invalid shift id" });
+    }
+    const { cleanerId = null, date, startTime, endTime } = req.body ?? {};
+    if (cleanerId !== null && (typeof cleanerId !== "string" || cleanerId === "")) {
+        return res.status(400).json({ message: "cleanerId must be a user id or null" });
+    }
+    const timeError = validateShiftTime(date, startTime, endTime);
+    if (timeError) {
+        return res.status(400).json({ message: timeError });
+    }
+    const changes = { cleanerId, date, startTime, endTime };
+
+    try {
+        if (cleanerId !== null) {
+            // Only cleaners can be put on shifts, never a manager
+            const cleaner = await usersRepository.findUserById(cleanerId);
+            if (!cleaner || cleaner.role !== "cleaner") {
+                return res.status(400).json({ message: "cleanerId must be a cleaner" });
+            }
+            // An absent cleaner would make the shift need cover right away
+            if (await shiftsRepository.isCleanerAbsent(cleanerId, changes)) {
+                return res.status(409).json({ message: "Cleaner is absent at that time" });
+            }
+        }
+
+        if (await shiftsRepository.updateShift(id, changes)) {
+            return res.json({ id });
+        }
+
+        // No row changed: find out which rule failed
+        const shift = await shiftsRepository.findShiftById(id);
+        if (!shift) {
+            return res.status(404).json({ message: "Shift not found" });
+        }
+        if (shift.completedAt || shift.startsAt <= new Date()) {
+            return res.status(409).json({ message: "Shift has already started" });
+        }
+        // The shift is still in the future, so the new start was the problem (e.g. earlier today)
+        return res.status(400).json({ message: "The new start time is in the past" });
+    } catch (err) {
+        if ((err as { code?: string }).code === EXCLUSION_VIOLATION) {
+            return res.status(409).json({ message: "Cleaner already has an overlapping shift" });
         }
         next(err);
     }

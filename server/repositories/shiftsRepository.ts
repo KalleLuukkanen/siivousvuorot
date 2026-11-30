@@ -83,8 +83,8 @@ export async function findShifts({ from, to, cleanerId, scope }: FindShiftsFilte
 
 // The fields needed to decide whether a shift may be changed
 export async function findShiftById(id: number) {
-    const [shift] = await sql<{ id: number; cleanerId: string | null; completedAt: Date | null }[]>`
-        SELECT id, cleaner_id AS "cleanerId", completed_at AS "completedAt"
+    const [shift] = await sql<{ id: number; cleanerId: string | null; startsAt: Date; completedAt: Date | null }[]>`
+        SELECT id, cleaner_id AS "cleanerId", starts_at AS "startsAt", completed_at AS "completedAt"
         FROM shift
         WHERE id = ${id}`;
     return shift;
@@ -250,4 +250,43 @@ export async function createShifts(newShifts: NewShifts) {
         ORDER BY p.starts_at
         RETURNING id`;
     return rows.map((row) => row.id);
+}
+
+// New cleaner and time for one shift. The same rules as NewShifts, but for a single day.
+export type ShiftChanges = {
+    cleanerId: string | null;
+    date: string;
+    startTime: string;
+    endTime: string;
+};
+
+// Whether the cleaner has an absence overlapping the given shift time
+export async function isCleanerAbsent(cleanerId: string, { date, startTime, endTime }: Omit<ShiftChanges, "cleanerId">) {
+    const [{ absent }] = await sql<{ absent: boolean }[]>`
+        WITH planned AS (${plannedShifts({ dates: [date], startTime, endTime })})
+        SELECT EXISTS (
+            SELECT 1 FROM absence a, planned p
+            WHERE a.user_id = ${cleanerId}
+              AND tstzrange(a.starts_at, a.ends_at) && tstzrange(p.starts_at, p.ends_at)
+        ) AS absent`;
+    return absent;
+}
+
+// Changes one shift's cleaner and time. Only this row changes, also when it was created as part
+// of a series: every shift is its own row. The rules are checked at the moment of the UPDATE:
+// the shift hasn't started or been completed, and the new start is in the future.
+// A double booking is stopped by the shift_no_double_booking constraint (Postgres error 23P01).
+// Returns undefined if no row matched; the caller then finds out which rule failed.
+export async function updateShift(id: number, { cleanerId, date, startTime, endTime }: ShiftChanges) {
+    const [shift] = await sql<{ id: number }[]>`
+        WITH planned AS (${plannedShifts({ dates: [date], startTime, endTime })})
+        UPDATE shift s
+        SET cleaner_id = ${cleanerId}, starts_at = p.starts_at, ends_at = p.ends_at
+        FROM planned p
+        WHERE s.id = ${id}
+          AND s.completed_at IS NULL
+          AND s.starts_at > now()
+          AND p.starts_at > now()
+        RETURNING s.id`;
+    return shift;
 }
