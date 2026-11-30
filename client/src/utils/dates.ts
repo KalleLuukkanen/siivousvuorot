@@ -27,6 +27,17 @@ export function formatTimeRange(start: Date, end: Date) {
   return `${timeFormat.format(start)}–${timeFormat.format(end)}`;
 }
 
+// "06:00": the Finnish wall-clock time of a moment, in the format of <input type="time">
+const timeKeyFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+export function timeKey(date: Date) {
+  return timeKeyFormat.format(date);
+}
+
 // "2026-11-30": the Finnish calendar day of a moment
 export function dayKey(date: Date) {
   return dayKeyFormat.format(date);

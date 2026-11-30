@@ -2,8 +2,9 @@ import { useState } from "react";
 import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Shift } from "../api/shifts";
 import Loading from "../components/Loading";
-import NewShiftDialog from "../features/planning/NewShiftDialog";
-import type { CreatedShifts } from "../features/planning/NewShiftForm";
+import Dialog from "../components/Dialog";
+import EditShiftForm from "../features/planning/EditShiftForm";
+import NewShiftForm, { type CreatedShifts } from "../features/planning/NewShiftForm";
 import PlanningShiftRow from "../features/planning/PlanningShiftRow";
 import { useWeekShifts } from "../features/planning/useWeekShifts";
 import { addDays, dayKey, formatDateKey, groupByDay, isoWeekNumber, mondayOf, todayKey } from "../utils/dates";
@@ -11,12 +12,14 @@ import { addDays, dayKey, formatDateKey, groupByDay, isoWeekNumber, mondayOf, to
 const navButtonClass =
   "flex items-center gap-1 rounded border border-line px-3 py-1.5 text-sm hover:bg-card disabled:opacity-60";
 
-// Manager's week view of every shift, day by day, and creating new shifts
+// Manager's week view of every shift, day by day, and creating and editing shifts
 export default function ShiftPlanningPage() {
   const [weekStart, setWeekStart] = useState(() => mondayOf(todayKey()));
   const { shifts, loadedAt, error, reload } = useWeekShifts(weekStart);
   const isThisWeek = weekStart === mondayOf(todayKey());
   const [isCreating, setIsCreating] = useState(false);
+  // The shift open in the edit dialog
+  const [editing, setEditing] = useState<Shift | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Show the week where the new shifts start. If it is already on screen, fetch it again.
@@ -30,6 +33,13 @@ export default function ShiftPlanningPage() {
         ? `Vuoro luotu: ${siteName}, ${formatDateKey(firstDate)}.`
         : `${count} vuoroa luotu kohteeseen ${siteName}, ensimmäinen ${formatDateKey(firstDate)}.`,
     );
+  };
+
+  // The shift may have moved to another day or week, so the notice tells where it is now
+  const handleSaved = (shift: Shift, date: string) => {
+    setEditing(null);
+    reload();
+    setNotice(`Vuoro tallennettu: ${shift.site.name}, ${formatDateKey(date)}.`);
   };
 
   return (
@@ -47,7 +57,18 @@ export default function ShiftPlanningPage() {
           <CalendarPlus size={16} aria-hidden="true" /> Uusi vuoro
         </button>
       </div>
-      <NewShiftDialog open={isCreating} onClose={() => setIsCreating(false)} onCreated={handleCreated} />
+      <Dialog open={isCreating} title="Uusi vuoro" onClose={() => setIsCreating(false)}>
+        <NewShiftForm onCreated={handleCreated} onCancel={() => setIsCreating(false)} />
+      </Dialog>
+      <Dialog open={editing !== null} title="Muokkaa vuoroa" onClose={() => setEditing(null)}>
+        {editing && (
+          <EditShiftForm
+            shift={editing}
+            onSaved={(date) => handleSaved(editing, date)}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </Dialog>
       {notice && (
         <p role="status" className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm">
           {notice}
@@ -80,7 +101,15 @@ export default function ShiftPlanningPage() {
           {error}
         </p>
       ) : shifts && loadedAt ? (
-        <WeekDays weekStart={weekStart} shifts={shifts} now={loadedAt} />
+        <WeekDays
+          weekStart={weekStart}
+          shifts={shifts}
+          now={loadedAt}
+          onEdit={(shift) => {
+            setEditing(shift);
+            setNotice(null);
+          }}
+        />
       ) : (
         <Loading />
       )}
@@ -89,7 +118,9 @@ export default function ShiftPlanningPage() {
 }
 
 // All seven days, also the empty ones: a planner needs to see the gaps too
-function WeekDays({ weekStart, shifts, now }: { weekStart: string; shifts: Shift[]; now: Date }) {
+type WeekDaysProps = { weekStart: string; shifts: Shift[]; now: Date; onEdit: (shift: Shift) => void };
+
+function WeekDays({ weekStart, shifts, now, onEdit }: WeekDaysProps) {
   const byDay = groupByDay(shifts, (shift) => new Date(shift.startsAt));
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const today = dayKey(now);
@@ -109,7 +140,7 @@ function WeekDays({ weekStart, shifts, now }: { weekStart: string; shifts: Shift
             ) : (
               <ul className="space-y-2" aria-label={`Vuorot ${formatDateKey(day)}`}>
                 {dayShifts.map((shift) => (
-                  <PlanningShiftRow key={shift.id} shift={shift} now={now} />
+                  <PlanningShiftRow key={shift.id} shift={shift} now={now} onEdit={() => onEdit(shift)} />
                 ))}
               </ul>
             )}

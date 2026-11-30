@@ -43,6 +43,14 @@ export type NewShifts = {
 export const createShifts = (newShifts: NewShifts) =>
   apiFetch<{ ids: number[] }>("/api/shifts", { method: "POST", body: JSON.stringify(newShifts) });
 
+// New cleaner and time for one shift that hasn't started. Same time rules as NewShifts.
+export type ShiftChanges = Omit<NewShifts, "siteId" | "repeat">;
+// Why a change was refused, in the error body's reason field
+export type UpdateShiftErrorReason = "absent" | "overlap" | "started" | "start-in-past";
+
+export const updateShift = (id: number, changes: ShiftChanges) =>
+  apiFetch<{ id: number }>(`/api/shifts/${id}`, { method: "PUT", body: JSON.stringify(changes) });
+
 // Cleaner marks their own, already started shift as done
 export const completeShift = (id: number) =>
   apiFetch<{ id: number; completedAt: string }>(`/api/shifts/${id}/complete`, { method: "POST" });

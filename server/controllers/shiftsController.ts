@@ -255,7 +255,8 @@ export async function createShifts(req: Request, res: Response, next: NextFuncti
 }
 
 // PUT /api/shifts/:id  { cleanerId: string | null, date: "YYYY-MM-DD", startTime: "HH:MM", endTime: "HH:MM" }
-// (manager only) Changes one shift's cleaner and time; the site stays. PUT because the form always
+// (manager only) Changes one shift's cleaner and time; the site stays. Errors carry a reason
+// (absent, overlap, started, start-in-past), so the client can explain them without parsing the message. PUT because the form always
 // sends every editable field. Only shifts that haven't started can be changed: the rest is history.
 export async function updateShift(req: Request, res: Response, next: NextFunction) {
     const id = parseShiftId(req.params.id);
@@ -281,7 +282,7 @@ export async function updateShift(req: Request, res: Response, next: NextFunctio
             }
             // An absent cleaner would make the shift need cover right away
             if (await shiftsRepository.isCleanerAbsent(cleanerId, changes)) {
-                return res.status(409).json({ message: "Cleaner is absent at that time" });
+                return res.status(409).json({ message: "Cleaner is absent at that time", reason: "absent" });
             }
         }
 
@@ -295,13 +296,13 @@ export async function updateShift(req: Request, res: Response, next: NextFunctio
             return res.status(404).json({ message: "Shift not found" });
         }
         if (shift.completedAt || shift.startsAt <= new Date()) {
-            return res.status(409).json({ message: "Shift has already started" });
+            return res.status(409).json({ message: "Shift has already started", reason: "started" });
         }
         // The shift is still in the future, so the new start was the problem (e.g. earlier today)
-        return res.status(400).json({ message: "The new start time is in the past" });
+        return res.status(400).json({ message: "The new start time is in the past", reason: "start-in-past" });
     } catch (err) {
         if ((err as { code?: string }).code === EXCLUSION_VIOLATION) {
-            return res.status(409).json({ message: "Cleaner already has an overlapping shift" });
+            return res.status(409).json({ message: "Cleaner already has an overlapping shift", reason: "overlap" });
         }
         next(err);
     }

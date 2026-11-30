@@ -7,12 +7,33 @@ type Props = {
   shift: Shift;
   // The moment to compare against; passed in so rendering doesn't depend on the clock
   now: Date;
+  onEdit: () => void;
 };
 
-// One shift as a compact row in the manager's week view: time, site, cleaner and status
-export default function PlanningShiftRow({ shift, now }: Props) {
+const rowClass = "flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-card px-4 py-3";
+
+// One shift as a compact row in the manager's week view: time, site, cleaner and status.
+// A shift that hasn't started is a button that opens it for editing; the rest is history.
+export default function PlanningShiftRow({ shift, now, onEdit }: Props) {
+  const canEdit = !shift.completedAt && new Date(shift.startsAt) > now;
+  const content = <RowContent shift={shift} now={now} />;
+
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-card px-4 py-3">
+    <li>
+      {canEdit ? (
+        <button type="button" onClick={onEdit} className={`${rowClass} text-left hover:border-accent`}>
+          {content}
+        </button>
+      ) : (
+        <div className={rowClass}>{content}</div>
+      )}
+    </li>
+  );
+}
+
+function RowContent({ shift, now }: { shift: Shift; now: Date }) {
+  return (
+    <>
       <div>
         <p className="font-medium">
           <span className="tabular-nums">{formatTimeRange(new Date(shift.startsAt), new Date(shift.endsAt))}</span>{" "}
@@ -24,7 +45,7 @@ export default function PlanningShiftRow({ shift, now }: Props) {
         </p>
       </div>
       <PlanningStatus shift={shift} hasEnded={new Date(shift.endsAt) <= now} />
-    </li>
+    </>
   );
 }
 

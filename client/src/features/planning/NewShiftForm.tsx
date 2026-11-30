@@ -5,8 +5,8 @@ import { createShifts } from "../../api/shifts";
 import { createSite, getSites, type Site } from "../../api/sites";
 import Loading from "../../components/Loading";
 import { addDays, formatDateKey, isoWeekday, todayKey } from "../../utils/dates";
+import ShiftTimeFields, { inputClass } from "./ShiftTimeFields";
 
-const inputClass = "mt-1 block w-full rounded border border-line bg-page px-3 py-2 font-normal";
 const WEEKDAYS = ["Ma", "Ti", "Ke", "To", "Pe", "La", "Su"]; // index + 1 = ISO weekday
 // Same limit as the server (MAX_REPEAT_DAYS)
 const MAX_REPEAT_DAYS = 12 * 7;
@@ -49,8 +49,6 @@ export default function NewShiftForm({ onCreated, onCancel }: Props) {
   };
   const toggleWeekday = (day: number, checked: boolean) =>
     setWeekdays((current) => (checked ? [...current, day].sort((a, b) => a - b) : current.filter((d) => d !== day)));
-
-  const endsNextDay = startTime !== "" && endTime !== "" && endTime < startTime;
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -182,47 +180,16 @@ export default function NewShiftForm({ onCreated, onCancel }: Props) {
         </select>
       </label>
 
-      <label className="block text-sm font-medium">
-        {repeats ? "Ensimmäinen päivä" : "Päivä"}
-        <input
-          type="date"
-          required
-          min={today}
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className={inputClass}
-        />
-      </label>
-
-      <div>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block text-sm font-medium">
-            Alkaa
-            <input
-              type="time"
-              required
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              className={inputClass}
-            />
-          </label>
-          <label className="block text-sm font-medium">
-            Päättyy
-            <input
-              type="time"
-              required
-              value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              aria-describedby="new-shift-end-hint"
-              className={inputClass}
-            />
-          </label>
-        </div>
-        {/* Always in the DOM so screen readers notice when the text appears */}
-        <p id="new-shift-end-hint" aria-live="polite" className="mt-1 text-sm text-muted">
-          {endsNextDay ? "Vuoro päättyy seuraavana päivänä." : ""}
-        </p>
-      </div>
+      <ShiftTimeFields
+        dateLabel={repeats ? "Ensimmäinen päivä" : "Päivä"}
+        minDate={today}
+        date={date}
+        startTime={startTime}
+        endTime={endTime}
+        onDateChange={setDate}
+        onStartTimeChange={setStartTime}
+        onEndTimeChange={setEndTime}
+      />
 
       <label className="flex items-center gap-2 text-sm font-medium">
         <input

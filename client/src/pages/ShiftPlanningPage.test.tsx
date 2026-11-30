@@ -2,16 +2,17 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "../api/client";
 import { getEmployees, type Employee } from "../api/employees";
-import { createShifts, getShifts } from "../api/shifts";
+import { createShifts, getShifts, updateShift } from "../api/shifts";
 import { createSite, getSites } from "../api/sites";
 import { shift } from "../test/shiftFixtures";
 import ShiftPlanningPage from "./ShiftPlanningPage";
 
-vi.mock("../api/shifts", () => ({ getShifts: vi.fn(), createShifts: vi.fn() }));
+vi.mock("../api/shifts", () => ({ getShifts: vi.fn(), createShifts: vi.fn(), updateShift: vi.fn() }));
 vi.mock("../api/sites", () => ({ getSites: vi.fn(), createSite: vi.fn() }));
 vi.mock("../api/employees", () => ({ getEmployees: vi.fn() }));
 const mockGetShifts = vi.mocked(getShifts);
 const mockCreateShifts = vi.mocked(createShifts);
+const mockUpdateShift = vi.mocked(updateShift);
 const mockGetSites = vi.mocked(getSites);
 const mockCreateSite = vi.mocked(createSite);
 const mockGetEmployees = vi.mocked(getEmployees);
@@ -240,5 +241,69 @@ describe("creating shifts", () => {
       "Siivoojalla on jo päällekkäinen vuoro: Ke 7.1., Ke 14.1. Vuoroja ei luotu.",
     );
     expect(within(form).getByLabelText("Alkaa")).toHaveValue("18:00");
+  });
+});
+
+describe("editing shifts", () => {
+  const sami: Employee = {
+    id: "2",
+    name: "Sami Siivooja",
+    email: "sami@siivousyritys.example",
+    upcomingShiftCount: 1,
+    absences: [],
+  };
+  // Thu 8.1. 17.00–20.00 Finnish time: tomorrow, so it can still be changed
+  const futureShift = shift({ id: 2, startsAt: "2099-01-08T15:00:00Z", endsAt: "2099-01-08T18:00:00Z" });
+
+  beforeEach(() => {
+    // shift() defaults to Mon 5.1., which has already passed
+    mockGetShifts.mockResolvedValue([shift({ id: 1 }), futureShift]);
+    mockGetEmployees.mockResolvedValue([sami]);
+  });
+
+  // Only the future shift is a button: its accessible name is the row's text
+  const openEdit = async () => {
+    render(<ShiftPlanningPage />);
+    const rows = await screen.findAllByRole("button", { name: /toimisto kuusikko/i });
+    expect(rows).toHaveLength(1);
+    await userEvent.click(rows[0]);
+    return screen.findByRole("form", { name: "Muokkaa vuoroa" });
+  };
+
+  test("a shift that hasn't started opens in a dialog with its current values", async () => {
+    const form = await openEdit();
+    expect(screen.getByRole("dialog", { name: "Muokkaa vuoroa" })).toContainElement(form);
+    expect(within(form).getByLabelText("Siivooja")).toHaveDisplayValue("Sami Siivooja");
+    expect(within(form).getByLabelText("Päivä")).toHaveValue("2099-01-08");
+    expect(within(form).getByLabelText("Alkaa")).toHaveValue("17:00");
+    expect(within(form).getByLabelText("Päättyy")).toHaveValue("20:00");
+  });
+
+  test("saves the changes and loads the week again", async () => {
+    mockUpdateShift.mockResolvedValue({ id: 2 });
+    const form = await openEdit();
+    await userEvent.selectOptions(within(form).getByLabelText("Siivooja"), "Ei siivoojaa (avoin vuoro)");
+    await userEvent.clear(within(form).getByLabelText("Päättyy"));
+    await userEvent.type(within(form).getByLabelText("Päättyy"), "21:00");
+    await userEvent.click(within(form).getByRole("button", { name: "Tallenna" }));
+
+    expect(mockUpdateShift).toHaveBeenCalledWith(2, {
+      cleanerId: null,
+      date: "2099-01-08",
+      startTime: "17:00",
+      endTime: "21:00",
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("Vuoro tallennettu: Toimisto Kuusikko, To 8.1.");
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    expect(mockGetShifts).toHaveBeenCalledTimes(2);
+  });
+
+  test("tells why the server refused the change, and keeps the form", async () => {
+    mockUpdateShift.mockRejectedValue(new ApiError(409, "Cleaner is absent at that time", { reason: "absent" }));
+    const form = await openEdit();
+    await userEvent.click(within(form).getByRole("button", { name: "Tallenna" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Siivooja on poissa tuona aikana.");
+    expect(within(form).getByLabelText("Siivooja")).toHaveDisplayValue("Sami Siivooja");
   });
 });
