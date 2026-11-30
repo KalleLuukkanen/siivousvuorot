@@ -17,6 +17,14 @@ export async function findAllSites() {
 
 export type SiteFields = Omit<Site, "id">;
 
+export async function createSite({ name, address, instructions }: SiteFields) {
+    const [site] = await sql<Site[]>`
+        INSERT INTO site (name, address, instructions)
+        VALUES (${name}, ${address}, ${instructions})
+        RETURNING id, name, address, instructions`;
+    return site;
+}
+
 // Replaces the editable fields. Returns undefined if there is no such site.
 export async function updateSite(id: number, { name, address, instructions }: SiteFields) {
     const [site] = await sql<Site[]>`

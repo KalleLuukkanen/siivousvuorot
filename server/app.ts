@@ -30,6 +30,7 @@ app.get("/api/me", (req, res) => {
 });
 
 app.get("/api/sites", requireRole("manager"), sitesController.listSites);
+app.post("/api/sites", requireRole("manager"), sitesController.createSite);
 app.put("/api/sites/:id", requireRole("manager"), sitesController.updateSite);
 
 app.get("/api/employees", requireRole("manager"), employeesController.listEmployees);

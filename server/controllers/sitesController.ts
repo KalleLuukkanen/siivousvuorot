@@ -41,6 +41,21 @@ function validateSiteFields(body: unknown): ValidationResult {
     };
 }
 
+// POST /api/sites  { name, address, instructions }  (manager only)
+// Same fields and checks as editing. Answers 201 Created with the saved site, so the client gets its id.
+export async function createSite(req: Request, res: Response, next: NextFunction) {
+    const result = validateSiteFields(req.body);
+    if ("error" in result) {
+        return res.status(400).json({ message: result.error });
+    }
+
+    try {
+        res.status(201).json(await sitesRepository.createSite(result.fields));
+    } catch (err) {
+        next(err);
+    }
+}
+
 // PUT /api/sites/:id  { name, address, instructions }  (manager only)
 // PUT because the edit form always sends every editable field
 export async function updateSite(req: Request, res: Response, next: NextFunction) {
