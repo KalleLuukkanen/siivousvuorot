@@ -3,16 +3,17 @@ import userEvent from "@testing-library/user-event";
 import { ApiError } from "../api/client";
 import { getEmployees, type Employee } from "../api/employees";
 import { createShifts, getShifts } from "../api/shifts";
-import { getSites } from "../api/sites";
+import { createSite, getSites } from "../api/sites";
 import { shift } from "../test/shiftFixtures";
 import ShiftPlanningPage from "./ShiftPlanningPage";
 
 vi.mock("../api/shifts", () => ({ getShifts: vi.fn(), createShifts: vi.fn() }));
-vi.mock("../api/sites", () => ({ getSites: vi.fn() }));
+vi.mock("../api/sites", () => ({ getSites: vi.fn(), createSite: vi.fn() }));
 vi.mock("../api/employees", () => ({ getEmployees: vi.fn() }));
 const mockGetShifts = vi.mocked(getShifts);
 const mockCreateShifts = vi.mocked(createShifts);
 const mockGetSites = vi.mocked(getSites);
+const mockCreateSite = vi.mocked(createSite);
 const mockGetEmployees = vi.mocked(getEmployees);
 
 beforeEach(() => {
@@ -148,6 +149,54 @@ describe("creating shifts", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Peruuta" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("form")).not.toBeInTheDocument();
+  });
+
+  // Opens the form, chooses "+ Uusi kohde…" and fills in the site and an open shift 18.00–21.00
+  const openAndFillWithNewSite = async () => {
+    render(<ShiftPlanningPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /uusi vuoro/i }));
+    const form = await screen.findByRole("form", { name: "Uusi vuoro" });
+    await userEvent.selectOptions(within(form).getByLabelText("Kohde"), "+ Uusi kohde…");
+    await userEvent.type(within(form).getByLabelText("Kohteen nimi"), "Varasto Lahti");
+    await userEvent.type(within(form).getByLabelText("Osoite"), "Teollisuustie 1, Lahti");
+    await userEvent.type(within(form).getByLabelText("Alkaa"), "18:00");
+    await userEvent.type(within(form).getByLabelText("Päättyy"), "21:00");
+    return form;
+  };
+  const newSite = { id: 7, name: "Varasto Lahti", address: "Teollisuustie 1, Lahti", instructions: null };
+
+  test("creates a new site first, then the shift for it", async () => {
+    mockCreateSite.mockResolvedValue(newSite);
+    mockCreateShifts.mockResolvedValue({ ids: [10] });
+    const form = await openAndFillWithNewSite();
+    await userEvent.click(within(form).getByRole("button", { name: "Luo vuoro" }));
+
+    expect(mockCreateSite).toHaveBeenCalledWith({
+      name: "Varasto Lahti",
+      address: "Teollisuustie 1, Lahti",
+      instructions: "",
+    });
+    expect(mockCreateShifts).toHaveBeenCalledWith(expect.objectContaining({ siteId: 7, cleanerId: null }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Vuoro luotu: Varasto Lahti, Ke 7.1.");
+  });
+
+  test("keeps the new site selected if the shifts fail, so a retry doesn't create it twice", async () => {
+    mockCreateSite.mockResolvedValue(newSite);
+    mockCreateShifts.mockRejectedValueOnce(new ApiError(500, "Internal server error", null));
+    mockCreateShifts.mockResolvedValueOnce({ ids: [10] });
+    const form = await openAndFillWithNewSite();
+    await userEvent.click(within(form).getByRole("button", { name: "Luo vuoro" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Kohde Varasto Lahti tallennettiin, ja se on nyt valittuna.",
+    );
+    expect(within(form).getByLabelText("Kohde")).toHaveDisplayValue("Varasto Lahti");
+    expect(within(form).queryByLabelText("Kohteen nimi")).not.toBeInTheDocument();
+
+    await userEvent.click(within(form).getByRole("button", { name: "Luo vuoro" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Vuoro luotu: Varasto Lahti");
+    expect(mockCreateSite).toHaveBeenCalledTimes(1);
+    expect(mockCreateShifts).toHaveBeenLastCalledWith(expect.objectContaining({ siteId: 7 }));
   });
 
   test("repeat suggests the first day's weekday and four weeks, and sends the chosen days", async () => {

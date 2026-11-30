@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { getEmployees, type Employee } from "../../api/employees";
 import { createShifts } from "../../api/shifts";
-import { getSites, type Site } from "../../api/sites";
+import { createSite, getSites, type Site } from "../../api/sites";
 import Loading from "../../components/Loading";
 import { addDays, formatDateKey, isoWeekday, todayKey } from "../../utils/dates";
 
@@ -12,6 +12,8 @@ const WEEKDAYS = ["Ma", "Ti", "Ke", "To", "Pe", "La", "Su"]; // index + 1 = ISO 
 const MAX_REPEAT_DAYS = 12 * 7;
 // Suggested length of a new series: four weeks
 const DEFAULT_REPEAT_DAYS = 4 * 7 - 1;
+// Value of the "+ Uusi kohde…" option in the site dropdown. Real site ids are numbers, so it can't clash.
+const NEW_SITE = "new";
 
 export type CreatedShifts = { count: number; firstDate: string; siteName: string };
 
@@ -25,7 +27,10 @@ export default function NewShiftForm({ onCreated, onCancel }: Props) {
   const options = useFormOptions();
   // Lazy initial value: the date is read once when the form appears, not on every render
   const [today] = useState(todayKey);
-  const [siteId, setSiteId] = useState("");
+  const [siteId, setSiteId] = useState(""); // "" = not chosen, NEW_SITE = create one with the shift
+  const [newSiteName, setNewSiteName] = useState("");
+  const [newSiteAddress, setNewSiteAddress] = useState("");
+  const [newSiteInstructions, setNewSiteInstructions] = useState("");
   const [cleanerId, setCleanerId] = useState(""); // "" = open shift
   const [date, setDate] = useState(today);
   const [startTime, setStartTime] = useState("");
@@ -55,19 +60,47 @@ export default function NewShiftForm({ onCreated, onCancel }: Props) {
 
     setIsSubmitting(true);
     setError(null);
+
+    // A new site is saved first, because the shifts need its id. Two requests, not one transaction:
+    // a site is useful on its own, so it is kept even if creating the shifts fails.
+    let site = options.sites?.find((s) => String(s.id) === siteId);
+    let createdSite: Site | null = null;
+    if (siteId === NEW_SITE) {
+      try {
+        createdSite = await createSite({
+          name: newSiteName,
+          address: newSiteAddress,
+          instructions: newSiteInstructions,
+        });
+      } catch {
+        setError("Kohteen tallennus epäonnistui. Tarkista kohteen tiedot ja yritä uudelleen.");
+        setIsSubmitting(false);
+        return;
+      }
+      // From now on it is an ordinary site in the dropdown, so a retry can't create it twice
+      options.addSite(createdSite);
+      setSiteId(String(createdSite.id));
+      site = createdSite;
+    }
+    // Can't happen (the dropdown is required), but keeps the types honest
+    if (!site) {
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
       const { ids } = await createShifts({
-        siteId: Number(siteId),
+        siteId: site.id,
         cleanerId: cleanerId || null,
         date,
         startTime,
         endTime,
         repeat: repeats ? { weekdays, untilDate } : null,
       });
-      const siteName = options.sites?.find((site) => String(site.id) === siteId)?.name ?? "";
-      onCreated({ count: ids.length, firstDate: date, siteName });
+      onCreated({ count: ids.length, firstDate: date, siteName: site.name });
     } catch (err) {
-      setError(errorMessage(err));
+      const siteNote = createdSite ? ` Kohde ${createdSite.name} tallennettiin, ja se on nyt valittuna.` : "";
+      setError(errorMessage(err) + siteNote);
       setIsSubmitting(false);
     }
   };
@@ -96,8 +129,46 @@ export default function NewShiftForm({ onCreated, onCancel }: Props) {
               {site.name}
             </option>
           ))}
+          <option value={NEW_SITE}>+ Uusi kohde…</option>
         </select>
       </label>
+
+      {/* maxLength values match the server's limits, as in SiteEditForm */}
+      {siteId === NEW_SITE && (
+        <fieldset className="space-y-4 border-l-2 border-line pl-4">
+          <legend className="sr-only">Uuden kohteen tiedot</legend>
+          <label className="block text-sm font-medium">
+            Kohteen nimi
+            <input
+              required
+              maxLength={200}
+              value={newSiteName}
+              onChange={(e) => setNewSiteName(e.target.value)}
+              className={inputClass}
+            />
+          </label>
+          <label className="block text-sm font-medium">
+            Osoite
+            <input
+              required
+              maxLength={300}
+              value={newSiteAddress}
+              onChange={(e) => setNewSiteAddress(e.target.value)}
+              className={inputClass}
+            />
+          </label>
+          <label className="block text-sm font-medium">
+            Työohjeet (valinnainen)
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={newSiteInstructions}
+              onChange={(e) => setNewSiteInstructions(e.target.value)}
+              className={inputClass}
+            />
+          </label>
+        </fieldset>
+      )}
 
       <label className="block text-sm font-medium">
         Siivooja
@@ -260,5 +331,9 @@ function useFormOptions() {
     };
   }, []);
 
-  return { sites, cleaners, error };
+  // A site created from this form joins the dropdown, sorted by name like the server's list
+  const addSite = (site: Site) =>
+    setSites((current) => [...(current ?? []), site].sort((a, b) => a.name.localeCompare(b.name, "fi")));
+
+  return { sites, cleaners, error, addSite };
 }
